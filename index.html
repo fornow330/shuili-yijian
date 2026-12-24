@@ -2087,6 +2087,7 @@ function render(){
   else if(v==='card')html=vCard();
   else if(v==='sprint')html=vSprint();
   else if(v==='dash')html=vDash();
+  else if(v==='data')html=vData();
   else if(v==='wrong')html=vWrong();
   else if(v==='game')html=vGame();
   else if(v==='exam')html=vExam();
@@ -2719,7 +2720,7 @@ function vDash(){
     h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+rows[r2][0]+'</span><span style="font-weight:700;color:'+rows[r2][2]+'">'+rows[r2][1]+'</span></div>';
     h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(rows[r2][1]/sm*100)+'%;background:'+rows[r2][2]+'"></i></div></div>';
   }
-  h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button></div>';
+  h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button><button class="btn ghost" style="width:100%;margin-top:8px" data-go="#/data">进度备份（导出 / 导入）</button></div>';
 
   // 冲刺 / 案例 / 模考
   var spn=0;for(var p2 in (S.sp||{}))if(S.sp[p2])spn++;
@@ -2752,6 +2753,143 @@ function vDash(){
   h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9"><b>一句诊断</b><br>'+esc(dg)+'</div></div>';
   return h;
 }
+
+/* ===== v27 进度导出 / 导入 ===== */
+var DBT={txt:'',prev:null,arm:'',msg:'',shown:false};
+var IMPPRE='SLYJ1:';
+function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp});}
+function impParse(txt){
+  txt=(txt||'').trim();
+  if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
+  if(txt.charAt(0)==='{'){try{var o0=JSON.parse(txt);return {o:o0};}catch(e){return {e:'这段不是完整的 JSON，可能复制时被截断了。'};}}
+  if(txt.indexOf(IMPPRE)!==0)return {e:'格式不对：进度文本要以 '+IMPPRE+' 开头。'};
+  try{var o=JSON.parse(txt.slice(IMPPRE.length));}catch(e){return {e:'内容解析失败，多半是复制不完整（末尾少了括号）。'};}
+  if(!o||typeof o!=='object'||!o.stats)return {e:'这段数据里没有学习记录，不像本应用的进度文件。'};
+  return {o:o};
+}
+function impSummary(o){
+  var w=o.wrong?Object.keys(o.wrong).length:0;
+  var st=o.stats||{};
+  return {t:(o.t||'').slice(0,16).replace('T',' '),ans:st.ans||0,acc:st.ans?Math.round((st.right||0)/st.ans*100):0,
+    wrong:w,days:(st.days||[]).length,sp:o.sp?Object.keys(o.sp).filter(function(k){return o.sp[k];}).length:0,
+    cases:o.caseBest?Object.keys(o.caseBest).length:0,exam:o.exam||'-'};
+}
+function mergeState(inc){
+  S.stats=S.stats||{ans:0,right:0,best:0,days:[]};
+  var a=inc.stats||{};
+  S.stats.ans=Math.max(S.stats.ans||0,a.ans||0);
+  S.stats.right=Math.max(S.stats.right||0,a.right||0);
+  S.stats.best=Math.max(S.stats.best||0,a.best||0);
+  var dd={};(S.stats.days||[]).concat(a.days||[]).forEach(function(x){dd[x]=1;});
+  S.stats.days=Object.keys(dd).sort();
+  function uni(cur,add){var o=cur||{};for(var k in (add||{})){o[k]=1;}return o;}
+  S.done=uni(S.done,inc.done);S.read=uni(S.read,inc.read);
+  S.wrong=S.wrong||{};for(var k in (inc.wrong||{})){var n1=(S.wrong[k]||{}).n||0,n2=(inc.wrong[k]||{}).n||0;S.wrong[k]={n:Math.max(n1,n2)};}
+  S.srs=S.srs||{};for(var k2 in (inc.srs||{})){var c=S.srs[k2],i2=inc.srs[k2];if(!c){S.srs[k2]={lv:i2.lv,due:i2.due};}else{var lv1=c.lv||0,lv2=i2.lv||0;S.srs[k2]=(lv2>lv1)?{lv:lv2,due:i2.due}:{lv:lv1,due:(c.due<i2.due?c.due:i2.due)};}}
+  S.caseBest=S.caseBest||{};for(var k3 in (inc.caseBest||{})){S.caseBest[k3]=Math.max(S.caseBest[k3]||0,inc.caseBest[k3]||0);}
+  S.caseCk=S.caseCk||{};for(var k4 in (inc.caseCk||{})){if(!S.caseCk[k4])S.caseCk[k4]=inc.caseCk[k4];}
+  S.sp=S.sp||{};for(var k5 in (inc.sp||{})){S.sp[k5]=1;}
+  S.bad=S.bad||{g3:[]};S.bad.g3=(S.bad.g3||[]).concat((inc.bad&&inc.bad.g3)||[]).filter(function(x,i3,arr){return arr.indexOf(x)===i3;});
+  S.examLog=(S.examLog||[]).concat(inc.examLog||[]);
+  if(S.examLog.length>40)S.examLog=S.examLog.slice(-40);
+  if(inc.examBest&&(!S.examBest||(inc.examBest.score||0)>(S.examBest.score||0)))S.examBest=inc.examBest;
+  S.cw=S.cw||{};for(var k6 in (inc.cw||{})){if(!S.cw[k6])S.cw[k6]=inc.cw[k6];}
+}
+function doReplace(inc){
+  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
+  if(inc.exam)S.exam=inc.exam;if(inc.start)S.start=inc.start;
+  ensureSrs();
+}
+function vData(){
+  var h='<span class="back" data-go="#/dash">‹ 返回看板</span>';
+  h+='<div class="hd"><h1>进度备份</h1><span class="v">导出 / 导入</span></div>';
+  h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="sm" style="color:#8a4b09;line-height:1.9">所有记录都存在这台设备的浏览器里。<b>清缓存、换手机、换浏览器，进度就没了。</b>每月导出一次，把文件存到网盘或发给自己，是最省事的保险。</div></div>';
+
+  // 导出
+  h+='<div class="card"><b style="font-size:15px">导出</b><div class="tiny muted" style="margin:5px 0 11px">当前：答题 '+S.stats.ans+' 道 · 错题 '+Object.keys(S.wrong||{}).length+' 道 · 学习 '+(S.stats.days||[]).length+' 天</div>';
+  h+='<button class="btn" style="width:100%;margin-bottom:9px" data-exp="dl">下载进度文件（.json）</button>';
+  h+='<div class="grid2"><button class="btn ghost" data-exp="copy">复制进度文本</button><button class="btn ghost" data-exp="show">显示文本</button></div>';
+  if(DBT.shown){
+    h+='<div class="tiny muted" style="margin:10px 0 5px">全选复制，存到微信收藏或备忘录：</div>';
+    h+='<textarea id="expTxt" readonly style="width:100%;height:110px;font-size:11px;font-family:ui-monospace,monospace;border:1px solid #d7e3ea;border-radius:10px;padding:8px;resize:vertical">'+esc(exportStr())+'</textarea>';
+  }
+  h+='</div>';
+
+  // 导入
+  h+='<div class="card"><b style="font-size:15px">导入</b><div class="tiny muted" style="margin:5px 0 11px">把之前导出的文件选中，或把文本粘进下面的框。</div>';
+  h+='<label class="btn ghost" style="display:block;text-align:center;margin-bottom:9px;cursor:pointer">选择进度文件<input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" style="display:none"></label>';
+  h+='<textarea id="impTxt" placeholder="粘贴以 SLYJ1: 开头的整段文本" style="width:100%;height:90px;font-size:11.5px;font-family:ui-monospace,monospace;border:1px solid #d7e3ea;border-radius:10px;padding:8px;resize:vertical">'+esc(DBT.txt)+'</textarea>';
+  h+='<button class="btn" style="width:100%;margin-top:9px" data-imp="parse">解析并预览</button>';
+  if(DBT.msg){h+='<div class="tiny" style="margin-top:9px;color:'+(DBT.msg.indexOf('失败')>-1||DBT.msg.indexOf('不对')>-1||DBT.msg.indexOf('没有')>-1?'#be123c':'#0f766e')+';line-height:1.8">'+esc(DBT.msg)+'</div>';}
+  if(DBT.prev){
+    var pv=DBT.prev;
+    h+='<div style="margin-top:11px;padding:11px;border-radius:11px;background:#f5fbfc;border:1px solid #d7ecf2">';
+    h+='<div class="sm" style="color:#0b5566;font-weight:800;margin-bottom:7px">这份数据里有</div>';
+    h+='<div class="tiny" style="line-height:2;color:#33475b">导出时间：'+esc(pv.t||'未知')+'<br>答题 '+pv.ans+' 道（正确率 '+pv.acc+'%）<br>错题 '+pv.wrong+' 道 · 学习 '+pv.days+' 天<br>案例 '+pv.cases+' 篇 · 冲刺打卡 '+pv.sp+' 天<br>考试日：'+esc(pv.exam)+'</div>';
+    h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1" data-imp="merge">合并导入</button>';
+    if(DBT.arm==='replace'){h+='<button class="btn" style="flex:1;background:#be123c" data-imp="replace2">确认覆盖</button>';}
+    else{h+='<button class="btn ghost" style="flex:1" data-imp="replace1">覆盖导入</button>';}
+    h+='</div>';
+    h+='<div class="tiny muted" style="margin-top:8px;line-height:1.8"><b>合并</b>：保留现有记录，把这份里多出来的补上（错题取并集、分数取高、学习天数累加去重）。<br><b>覆盖</b>：用这份数据整个替换当前进度，当前记录会丢。</div>';
+  }
+  h+='</div>';
+
+  h+='<div class="card" style="padding:13px"><div class="tiny muted" style="line-height:1.9">换设备就靠这个：旧手机导出 → 传到新手机（微信/网盘都行）→ 新手机里选文件导入。导出的文件是纯文本 JSON，不含任何图片，几十 KB。</div></div>';
+  return h;
+}
+function v27Click(){
+  var dl=exportStr();
+  var fname='一建进度-'+todayStr().replace(/-/g,'')+'.json';
+  try{
+    var blob=new Blob([dl],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;
+    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+    DBT.msg='已开始下载 '+fname+'，存好后记得换个地方留一份。';
+  }catch(e){DBT.msg='下载失败，改用“显示文本”手动复制。';}
+  render();
+}
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  var ex=t.closest('[data-exp]');
+  if(ex){
+    var m=ex.getAttribute('data-exp');
+    if(m==='dl'){v27Click();return;}
+    if(m==='show'){DBT.shown=true;render();return;}
+    if(m==='copy'){
+      var txt=exportStr();
+      try{navigator.clipboard.writeText(txt);DBT.msg='已复制到剪贴板（'+(txt.length<1024?txt.length+' 字节':(txt.length/1024).toFixed(1)+' KB')+'），粘到备忘录就行。';}
+      catch(err){DBT.shown=true;DBT.msg='浏览器不允许直接复制，已展开文本框，手动全选。';}
+      render();return;
+    }
+  }
+  var im=t.closest('[data-imp]');
+  if(im){
+    var a2=im.getAttribute('data-imp');
+    if(a2==='parse'){
+      var r=impParse(DBT.txt);
+      if(r.e){DBT.prev=null;DBT.arm='';DBT.msg='解析失败：'+r.e;}
+      else{DBT.prev=impSummary(r.o);DBT.pend=r.o;DBT.arm='';DBT.msg='解析成功，确认下面这份内容对不对。';}
+      render();return;
+    }
+    if(a2==='replace1'){DBT.arm='replace';DBT.msg='覆盖会清掉当前进度，再点一次红色按钮确认。';render();return;}
+    if(a2==='replace2'&&DBT.pend){doReplace(DBT.pend);save();DBT.msg='已覆盖导入。';DBT.prev=null;DBT.arm='';DBT.pend=null;DBT.txt='';render();return;}
+    if(a2==='merge'&&DBT.pend){mergeState(DBT.pend);save();DBT.msg='已合并导入，去答一道题就会看到新数据。';DBT.prev=null;DBT.arm='';DBT.pend=null;DBT.txt='';render();return;}
+  }
+});
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(!t||!t.id)return;
+  if(t.id==='impTxt'){DBT.txt=t.value;DBT.prev=null;DBT.arm='';DBT.msg='';}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t&&t.id==='impFile'&&t.files&&t.files[0]){
+    var f=t.files[0],rd=new FileReader();
+    rd.onload=function(){DBT.txt=String(rd.result||'');DBT.prev=null;DBT.arm='';DBT.msg='已读入 '+f.name+'（'+Math.round(f.size/1024)+' KB），点“解析并预览”。';render();};
+    rd.onerror=function(){DBT.msg='读取文件失败，试试复制文本导入。';render();};
+    rd.readAsText(f);
+  }
+});
 render();
 </script>
 </body>
