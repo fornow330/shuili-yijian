@@ -1896,6 +1896,20 @@ function startQuiz(mode,cate){
     pool=shuffleArr(pool);
     if(pool.length>10)pool=pool.slice(0,10);
     if(!pool.length){return;}
+  }else if(mode==='wchapter'){
+    var wcc=cate,td=todayStr(),allc=[];
+    for(var k3 in S.wrong){
+      var i3=parseInt(k3,10);
+      if(isNaN(i3)||i3<0||i3>=BANK.length)continue;
+      if(classify(BANK[i3])!==wcc)continue;
+      allc.push(i3);
+      var du3=(S.srs[k3]||{}).due;
+      if(!du3||du3<=td)pool.push(i3);
+    }
+    if(!pool.length)pool=allc;
+    pool=shuffleArr(pool);
+    if(pool.length>15)pool=pool.slice(0,15);
+    if(!pool.length){return;}
   }else if(mode==='due'){
     pool=shuffleArr(dueList().filter(function(x){return x>=0&&x<BANK.length;}));
     if(pool.length>10)pool=pool.slice(0,10);
@@ -1905,7 +1919,7 @@ function startQuiz(mode,cate){
     for(var a=pool.length-1;a>0;a--){var b=Math.floor(Math.random()*(a+1));var t=pool[a];pool[a]=pool[b];pool[b]=t;}
     pool=pool.slice(0,10);
   }
-  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||''};
+  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||'',wc:mode==='wchapter'?1:0};
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';render();}
 }
 function delWrong(i){
@@ -1913,6 +1927,22 @@ function delWrong(i){
   if(S.wrong)delete S.wrong[k];
   if(S.srs)delete S.srs[k];
   save();
+}
+function countDueCate(ck){
+  var n=0,td=todayStr();
+  for(var k in S.wrong){
+    var i=parseInt(k,10);
+    if(isNaN(i)||i<0||i>=BANK.length)continue;
+    if(classify(BANK[i])!==ck)continue;
+    var d=(S.srs[k]||{}).due;
+    if(!d||d<=td)n++;
+  }
+  return n;
+}
+function countWrongCate(ck){
+  var n=0;
+  for(var k in S.wrong){var i=parseInt(k,10);if(!isNaN(i)&&i>=0&&i<BANK.length&&classify(BANK[i])===ck)n++;}
+  return n;
 }
 function vWrong(){
   ensureSrs();
@@ -1939,6 +1969,10 @@ function vWrong(){
   for(var x=0;x<ks.length;x++){h+='<span class="chip" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
   h+='</div></div>';
   if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:10px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
+  h+='<div class="card" style="margin-bottom:12px"><div class="sm" style="margin-bottom:6px"><b>按章节清卷</b></div><div class="tiny muted" style="margin-bottom:9px">把这章的错题串成一张卷，最多 15 题。答对按 1/3/7/15 天推进，连对 5 次毕业——不是答一次就清掉，这是故意的。</div><div class="chips">';
+  var cks=Object.keys(catCnt);cks.sort(function(a,b){return catCnt[b]-catCnt[a];});
+  for(var z=0;z<cks.length;z++){h+='<span class="chip" data-wq="'+cks[z]+'">'+esc(cateName(cks[z]))+' '+catCnt[cks[z]]+' 题</span>';}
+  h+='</div></div>';
   h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。连续答对 5 次会自动从错题本移出。</div></div>';
   var WCF=window._wcf||'';
   for(var y=0;y<all.length;y++){
@@ -1985,7 +2019,14 @@ function vQuiz(){
   if(qi===undefined||!BANK[qi]){
     var pct=Math.round(QZ.right/QZ.list.length*100);
     var h2='<div class="card" style="text-align:center;padding:26px 16px"><div class="tiny muted">本组完成</div><div class="big-n" style="margin:8px 0">'+QZ.right+'/'+QZ.list.length+'</div><div class="sm muted">正确率 '+pct+'%　历史最高连对 '+S.stats.best+'</div></div>';
-    h2+='<button class="btn" style="width:100%;margin-bottom:9px" data-mode="mix">再来一组</button><button class="btn line" style="width:100%" data-go="#/quiz" data-reset="1">返回</button>';
+    if(QZ.wc){
+      var lf=countWrongCate(QZ.cate),ld=countDueCate(QZ.cate);
+      h2+='<div class="card" style="padding:12px 14px;line-height:1.8"><b>'+esc(cateName(QZ.cate))+'</b>　这卷答对 <b>'+QZ.right+'</b> / '+QZ.list.length+'。<br>';
+      h2+='答对的题已推到下次复习（1 天起，逐次 3 / 7 / 15 天），到日子自动回到错题本；<b>连对 5 次才真毕业</b>，所以这章队列里还有 '+lf+' 题，其中今天到期 '+ld+' 题。';
+      if(!ld)h2+='<div class="tiny muted" style="margin-top:7px">今天到期的已经清完了。硬刷刚才做过的题没有意义——隔天再来。</div>';
+      h2+='</div>';
+    }
+    h2+='<button class="btn" style="width:100%;margin-bottom:9px" '+(QZ.wc?(countDueCate(QZ.cate)?'data-wq="'+QZ.cate+'"':'disabled'):'data-mode="mix"')+'>'+(QZ.wc?'这一章再来一卷':'再来一组')+'</button><button class="btn line" style="width:100%" data-go="#/quiz" data-reset="1">返回</button>';
     return h2;
   }
   var q=BANK[qi];
@@ -2124,6 +2165,8 @@ document.addEventListener('click',function(e){
   if(cf){CF.cate=cf.getAttribute('data-cf');render();return;}
   var ct=t.closest('[data-cate]');
   if(ct){startQuiz('cate',ct.getAttribute('data-cate'));return;}
+  var wq=t.closest('[data-wq]');
+  if(wq){startQuiz('wchapter',wq.getAttribute('data-wq'));return;}
   var wc=t.closest('[data-wcat]');
   if(wc){var kk=wc.getAttribute('data-wcat');window._wcf=(window._wcf===kk?'':kk);render();return;}
   var oq=t.closest('[data-oneq]');
