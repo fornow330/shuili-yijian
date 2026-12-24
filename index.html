@@ -1804,7 +1804,7 @@ function vCase(){
   var cats={},order=[];
   for(var i=0;i<CASES.length;i++){var k=caseCate(CASES[i]);if(!cats[k]){cats[k]=0;order.push(k);}cats[k]++;}
   var h='<div class="hd"><h1>案例训练</h1><span class="v">'+CASES.length+' 道</span></div>';
-  h+='<div class="card" style="padding:13px"><div class="sm muted">案例题不是"想出来"，是"背模板＋套背景"。每题先自己写，再对照评分点逐条打分，漏哪条就补哪条。</div></div>';
+  h+='<div class="card" style="padding:13px"><div class="sm muted">案例题不是"想出来"，是"背模板＋套背景"。点每题的「动笔批改」，把你写的答案提交上去，系统按评分点逐条判——漏哪条一眼看见，补哪条清楚。</div></div>';
   h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">答题模板速查</b><div class="tiny muted">12 类题型的"定性—依据—处理"骨架</div></div><button class="btn ghost" data-go="#/tpl">打开</button></div></div>';
   h+='<div style="margin-bottom:12px"><span class="chip '+(CF.cate===''?'on':'')+'" data-cf="">全部 '+CASES.length+'</span>';
   for(var j=0;j<order.length;j++){var kk=order[j];h+='<span class="chip '+(CF.cate===kk?'on':'')+'" data-cf="'+esc(kk)+'">'+esc(kk)+' '+cats[kk]+'</span>';}
@@ -1816,6 +1816,7 @@ function vCase(){
     shown++;
     var bs=S.caseBest[c.id]||0,tt=caseTotal(c);
     h+='<div class="case-item" data-case="'+c.id+'"><b>'+esc(c.t)+'</b><div class="meta">'+esc(c.tag)+' · '+c.score.length+' 个评分点 · <span style="color:'+(bs>0?'#0e7490':'#8a9aa8')+'">最好 '+bs+'/'+tt+'</span></div></div>';
+    h+='<div style="margin:-8px 0 12px"><button class="btn ghost" style="padding:5px 12px;font-size:12px" data-cw="'+c.id+'">动笔批改</button></div>';
   }
   if(!shown)h+='<div class="empty">这一类暂时还没有案例</div>';
   return h;
@@ -2033,6 +2034,7 @@ function render(){
   else if(v==='report')html=vReport();
   else if(v==='lecture')html=id?vUnit(id):vLecture();
   else if(v==='case')html=id?vCaseOne(id):vCase();
+  else if(v==='casew')html=vCaseW(id);
   else if(v==='tpl')html=vTpl();
   else if(v==='wrong')html=vWrong();
   else if(v==='game')html=vGame();
@@ -2235,6 +2237,130 @@ document.addEventListener('click',function(e){
   var zs=t.closest('[data-zts]');if(zs){ZS.s=zs.getAttribute('data-zts');ZS.open={};render();return;}
   var zo=t.closest('[data-ztopen]');if(zo){var kk=zo.getAttribute('data-ztopen');ZS.open[kk]=!ZS.open[kk];render();return;}
   var sb=t.closest('[data-sub]');if(sb){setSub(sb.getAttribute('data-sub'));return;}
+});
+
+/* ===== v20 案例动笔批改 ===== */
+var KW={
+c1:[['不可抗力'],['顺延|延长'],['变更'],['关键线路'],['自有设备|自身原因|承包人原因']],
+c2:[['温差'],['保温|养护'],['振捣|漏振|漏浆'],['查清|查明|查因','方案','复检|重新检验|重新评定','归档|记录']],
+c3:[['危险性较大|危大'],['专项方案'],['专家论证'],['交底','验收']],
+c4:[['23','15%'],['22.5'],['642.5'],['88'],['协商|调解|仲裁|诉讼']],
+c5:[['500'],['18'],['扣回|起扣'],['40','30']],
+c6:[['5天|5 天'],['10天|10 天'],['不可索赔|不能索赔'],['不能简单叠加|不能叠加|分别计算|不能累加|不可累加']],
+c7:[['30天|30 天','总工期'],['总时差','不影响'],['压缩','关键工作'],['逻辑关系|增加资源|调整方案'],['重新计算|重算']],
+c8:[['重要隐蔽'],['监理组织|监理主持','核定','核备'],['阶段验收'],['安全鉴定','移民','库区清理'],['分部']],
+c9:[['三不放过'],['凿除','高一级|提高一级'],['查因|查明','方案','复检|重新评定','归档'],['重新评定|重新检验']],
+c10:[['串通|围标|陪标','骗取|弄虚作假','违法分包|转包'],['中标无效','千分之五|5‰'],['出借资质|借用资质'],['无效','罚款','降级|停业']],
+c11:[['度汛方案'],['加固|拆除'],['流速','料'],['大块石|石笼','抛投强度','双戗'],['挡水','下游用水|供水','调试|试运行']],
+c12:[['清孔','泥浆','导管埋深|埋深'],['补灌|凿除'],['加密|补灌','复检'],['压水','取芯']],
+c13:[['监理规划','总监'],['联合|共同','签证','核备'],['见证取样|报验'],['书面通知','复查|回复']],
+c14:[['15天|15 天','45万|45 万'],['不可抗力','不属|未达|不能索赔'],['固定单价|风险自担|不予调整'],['情势变更|超过风险范围'],['28天|28 天']],
+c15:[['不具备|不符合'],['设计','质量'],['专项验收','档案','决算'],['预验收','委员会','鉴定','备案|移交']],
+c16:[['两级保护|二级保护','架空'],['1.2','安全带'],['18m|18米','专项方案'],['塔机|起重','检验|验收','登记'],['50m|50米','不需论证|不需要论证|无需论证']],
+c17:[['85'],['合格'],['主控','70'],['90','外观','资料'],['返工|修补','重新评定']],
+c18:[['含水率'],['铺厚|铺土厚度','遍数','漏压'],['弹簧土'],['晾晒|掺干|换土|挖除'],['返工','复检','参数']],
+c19:[['两条线路|分别计算|两条'],['关键线路','总工期'],['25天|25 天','12天|12 天'],['承包人','不可索赔|不能索赔'],['赶工','重算|重新计算']],
+c20:[['1.15','0.15'],['27','38.55'],['1.9275'],['28.6','2.288'],['不含|不包括','规费','税金']],
+c21:[['含水率'],['翻晒|晾晒|掺干|换料'],['不能直接加铺|不可直接铺|不能直接填|不能直接铺'],['挖除|返工|补压','复检|验收']],
+c22:[['龄期','温度','张开度|开度','通畅|通水'],['20天|20 天'],['分级|设计压力'],['取芯','压水']],
+c23:[['固壁|护壁','悬浮|岩屑','冷却','泥皮'],['导管','塌孔|坍孔','漏气'],['夹泥','断墙|断桩'],['接头管','铣','垂直度']],
+c24:[['隐患|不妥|问题'],['自上而下','分级','先挖后护|边挖边护'],['专项方案','持证','警戒','爆后检查']],
+c25:[['坡降|临界','细颗粒|带走'],['黏土|粘土','不可行|不行|错误|不宜'],['反滤围井','反滤压盖|导渗'],['截渗|防渗','降水','监测|撤离']],
+c26:[['合格'],['70','主要单元|主要分部'],['验收','主持'],['未评|没评|尚未评定','资料','缺失|不全']]
+};
+var CW={id:null,res:null};
+function kwHit(t,g){var a=g.split('|');for(var i=0;i<a.length;i++){if(a[i]&&t.indexOf(a[i])>-1)return true;}return false;}
+function gradeCase(id,txt){
+  var c=null;for(var i=0;i<CASES.length;i++){if(CASES[i].id===id){c=CASES[i];}}
+  if(!c)return null;
+  var out=[],got=0,tot=0;
+  for(var k=0;k<c.score.length;k++){
+    var pts=parsePts(c.score[k]);tot+=pts;
+    var g=(KW[id]&&KW[id][k])||null,st='self';
+    if(g){
+      var hit=0;for(var j=0;j<g.length;j++){if(kwHit(txt,g[j]))hit++;}
+      var need=g.length<=2?g.length:Math.ceil(g.length/2);
+      st=hit>=need?'hit':(hit>0?'part':'miss');
+    }
+    got+=pts*(st==='hit'?1:(st==='part'?0.5:0));
+    out.push({k:k,st:st,pts:pts});
+  }
+  return {got:Math.round(got*10)/10,tot:tot,pts:out};
+}
+function cwRecalc(){
+  if(!CW.res)return;
+  var g=0,t=0;
+  for(var i=0;i<CW.res.pts.length;i++){
+    var p=CW.res.pts[i];t+=p.pts;
+    g+=p.pts*(p.st==='hit'?1:(p.st==='part'?0.5:0));
+  }
+  CW.res.got=Math.round(g*10)/10;CW.res.tot=t;
+}
+function vCaseW(id){
+  var c=null;
+  for(var i=0;i<CASES.length;i++){if(CASES[i].id===(id||CW.id)){c=CASES[i];}}
+  if(!c)return '<div class="empty">案例不存在</div>';
+  CW.id=c.id;
+  var rec=(S.cw&&S.cw[c.id])||null;
+  var h='<div class="hd"><h1>动笔批改</h1><span class="v">满分 '+caseTotal(c)+'</span></div>';
+  h+='<div class="card"><b>'+esc(c.t)+'</b><div class="tiny muted" style="margin:4px 0 8px">'+esc(c.tag)+'</div>';
+  h+='<div style="font-size:13.5px;line-height:1.85;white-space:pre-wrap">'+esc(c.bg)+'</div>';
+  h+='<div style="margin-top:10px;font-size:13.5px;line-height:1.85"><b>问题</b><br>';
+  for(var q=0;q<c.qs.length;q++){h+=esc(c.qs[q])+'<br>';}
+  h+='</div></div>';
+  if(!CW.res){
+    h+='<div class="card"><div class="tiny muted" style="margin-bottom:6px">按"定性—依据—处理"分条写。写不出也先写，空着的地方就是你要背的。</div>';
+    h+='<textarea id="cwText" style="width:100%;min-height:180px;font-size:13.5px;line-height:1.75;padding:10px;border:1px solid #cfdde6;border-radius:8px;resize:vertical;font-family:inherit">'+esc(rec?rec.txt:'')+'</textarea>';
+    h+='<button class="btn" style="width:100%;margin-top:10px;padding:11px" data-cwsub="1">提交批改</button></div>';
+    if(rec){h+='<div class="tiny muted" style="margin:-6px 0 18px;text-align:center">上次得分 '+rec.got+' / '+rec.tot+'</div>';}
+  }else{
+    var r=CW.res;
+    h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">批改结果</b><span style="color:#0e7490;font-weight:700;font-size:16px">'+r.got+' / '+r.tot+' 分</span></div>';
+    h+='<div class="tiny muted" style="margin-top:7px;line-height:1.7">自动判定只认关键词。写对了但换了说法会被误判——下面标"未覆盖"的点，对着答案确认，确实写了就点一下改判。</div></div>';
+    for(var k=0;k<r.pts.length;k++){
+      var pp=r.pts[k];
+      var st=pp.st;
+      var col=st==='hit'?'#0f766e':(st==='part'?'#b45309':(st==='self'?'#64748b':'#b91c1c'));
+      var lb=st==='hit'?'已覆盖':(st==='part'?'部分覆盖':(st==='self'?'需自评':'未覆盖'));
+      h+='<div class="card" style="padding:12px;border-left:3px solid '+col+';cursor:pointer" data-cwself="'+k+'">';
+      h+='<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.7"><span>'+esc(c.score[k])+'</span><span style="color:'+col+';white-space:nowrap;font-weight:600">'+lb+'</span></div></div>';
+    }
+    h+='<div class="card"><div class="tiny muted" style="margin-bottom:7px">答案原文</div><div style="font-size:13px;line-height:1.85;white-space:pre-wrap">'+esc(c.ans)+'</div></div>';
+    h+='<div style="display:flex;gap:8px;margin-bottom:22px"><button class="btn ghost" style="flex:1;padding:10px" data-cwretry="1">重新写</button><button class="btn" style="flex:1;padding:10px" data-cwback="1">返回列表</button></div>';
+  }
+  return h;
+}
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  var a=t.closest('[data-cw]');
+  if(a){CW.id=a.getAttribute('data-cw');CW.res=null;location.hash='#/casew/'+CW.id;render();return;}
+  var sub=t.closest('[data-cwsub]');
+  if(sub){
+    var el=document.getElementById('cwText');
+    var tx=el?el.value:'';
+    if(!tx.trim()){if(el&&el.focus)el.focus();return;}
+    CW.res=gradeCase(CW.id,tx);
+    S.cw=S.cw||{};
+    S.cw[CW.id]={txt:tx,ts:Date.now(),got:CW.res.got,tot:CW.res.tot};
+    S.caseBest=S.caseBest||{};
+    if(CW.res.got>(S.caseBest[CW.id]||0)){S.caseBest[CW.id]=CW.res.got;}
+    save();render();return;
+  }
+  var sf=t.closest('[data-cwself]');
+  if(sf&&CW.res){
+    var k=parseInt(sf.getAttribute('data-cwself'),10);
+    var pp=CW.res.pts[k];
+    if(pp.st==='hit'){pp.st='miss';}
+    else{pp.st='hit';}
+    cwRecalc();
+    S.cw=S.cw||{};
+    S.cw[CW.id]={txt:S.cw[CW.id]?S.cw[CW.id].txt:'',ts:Date.now(),got:CW.res.got,tot:CW.res.tot};
+    S.caseBest=S.caseBest||{};
+    if(CW.res.got>(S.caseBest[CW.id]||0)){S.caseBest[CW.id]=CW.res.got;}
+    save();render();return;
+  }
+  if(t.closest('[data-cwretry]')){CW.res=null;render();return;}
+  if(t.closest('[data-cwback]')){CW.res=null;location.hash='#/case';render();return;}
 });
 render();
 </script>
