@@ -1796,7 +1796,8 @@ function vTpl(){
     h+='<div class="trap" style="margin-top:9px">⚠️ '+esc(t.tip)+'</div></div>';
   }
   h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="sm" style="color:#8a4b09;line-height:1.9"><b>最后三条硬规则</b><br>1. 每题必须分点，①②③写清楚，别写成一段话。<br>2. 涉及数字的（天数、百分比、米数、人数）一定要写具体数值。<br>3. 问"指出不妥之处"时，先抄原文错在哪，再说正确做法，只写正确做法不给全分。</div></div>';
-  h+='<button class="btn" style="width:100%;margin-top:6px" data-go="#/case">去做案例题 →</button>';
+  h+='<button class="btn" style="width:100%;margin-top:6px;margin-bottom:9px" data-go="#/fill">填空练习：把模板挖空自己填 →</button>';
+  h+='<button class="btn ghost" style="width:100%;margin-bottom:6px" data-go="#/case">去做案例题 →</button>';
   return h;
 }
 
@@ -1805,7 +1806,7 @@ function vCase(){
   for(var i=0;i<CASES.length;i++){var k=caseCate(CASES[i]);if(!cats[k]){cats[k]=0;order.push(k);}cats[k]++;}
   var h='<div class="hd"><h1>案例训练</h1><span class="v">'+CASES.length+' 道</span></div>';
   h+='<div class="card" style="padding:13px"><div class="sm muted">案例题不是"想出来"，是"背模板＋套背景"。点每题的「动笔批改」，把你写的答案提交上去，系统按评分点逐条判——漏哪条一眼看见，补哪条清楚。</div></div>';
-  h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">答题模板速查</b><div class="tiny muted">12 类题型的"定性—依据—处理"骨架</div></div><button class="btn ghost" data-go="#/tpl">打开</button></div></div>';
+  h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">答题模板速查</b><div class="tiny muted">12 类题型的"定性—依据—处理"骨架</div></div><button class="btn ghost" data-go="#/tpl">打开</button></div><div style="margin-top:9px"><button class="btn ghost" style="width:100%;padding:7px;font-size:12px" data-go="#/fill">模板填空练习（36 空）</button></div></div>';
   h+='<div style="margin-bottom:12px"><span class="chip '+(CF.cate===''?'on':'')+'" data-cf="">全部 '+CASES.length+'</span>';
   for(var j=0;j<order.length;j++){var kk=order[j];h+='<span class="chip '+(CF.cate===kk?'on':'')+'" data-cf="'+esc(kk)+'">'+esc(kk)+' '+cats[kk]+'</span>';}
   h+='</div>';
@@ -2077,6 +2078,7 @@ function render(){
   else if(v==='case')html=id?vCaseOne(id):vCase();
   else if(v==='casew')html=vCaseW(id);
   else if(v==='tpl')html=vTpl();
+  else if(v==='fill')html=vFill();
   else if(v==='wrong')html=vWrong();
   else if(v==='game')html=vGame();
   else if(v==='exam')html=vExam();
@@ -2404,6 +2406,105 @@ document.addEventListener('click',function(e){
   }
   if(t.closest('[data-cwretry]')){CW.res=null;render();return;}
   if(t.closest('[data-cwback]')){CW.res=null;location.hash='#/case';render();return;}
+});
+
+/* ===== v23 案例模板填空 ===== */
+var FILL=[
+{n:'工期与费用索赔',it:[
+ {q:'① 定性：是谁的原因——发包人、承包人、【　】、第三方或设计变更',a:['不可抗力'],e:'超设计标准的洪水、地震等属不可抗力；一般降雨不构成。'},
+ {q:'② 依据：该工作是否在【　】上；不在时，延误是否超过其【　】',a:['关键线路'],e:'第二空填"总时差"；只写发包人原因不点关键线路，必扣分。'},
+ {q:'④ 不可抗力：工期【　】；工程本身损害由发包人承担，承包人人员与设备损失【　】',a:['顺延'],e:'第二空填"自行承担"或"自己承担"。'}]},
+{n:'质量缺陷处理',it:[
+ {q:'② 定案：由【　】共同确定处理方案',a:['设计','监理'],e:'设计、监理、施工三方共同确定，不能由施工方单方定。'},
+ {q:'③ 处理：表面缺陷【　】；深层或贯穿裂缝灌浆并结构补强；严重者返工',a:['凿除','修补'],e:'表面缺陷凿除后修补，不灌浆。'},
+ {q:'⑤ 归档：形成质量缺陷处理【　】并归档',a:['记录'],e:'五步"查因—定案—处理—复检—归档"，最常漏复检和归档。'}]},
+{n:'安全事故处理与报告',it:[
+ {q:'② 报告：负责人【　】小时内报监管部门；逐级上报每级不超过【　】小时',a:['1'],e:'第二空填"2"。1 小时、每级 2 小时，两个数字必写准。'},
+ {q:'③ 定级依据：按死亡人数、【　】、直接经济损失定级',a:['重伤'],e:'死亡 3／10／30 人分别对应较大／重大／特别重大。'},
+ {q:'⑤ 整改：落实【　】原则，整改验收后复工',a:['四不放过'],e:'事故原因未查清不放过、责任未落实不放过、整改未完成不放过、教训未吸取不放过。'}]},
+{n:'危大工程判定与专项方案',it:[
+ {q:'② 超规模门槛：基坑≥【　】m 需专家论证',a:['5'],e:'模板支撑≥8m 或跨度≥18m、吊装单件≥100kN、落地脚手架≥50m 也需论证。'},
+ {q:'③ 程序：编制→施工单位技术负责人【　】→总监理工程师审查签字→专家论证',a:['审核','签字'],e:'两个签字缺一不可：施工单位技术负责人审核、总监审查。'},
+ {q:'③ 专家论证：专家≥【　】人，与本工程有利害关系的人员【　】',a:['5'],e:'第二空填"回避"。24m 是编方案门槛，50m 才需论证。'}]},
+{n:'进度计算',it:[
+ {q:'② 总时差 TF＝LS－ES＝【　】',a:['LF-EF','LF－EF'],e:'总时差也等于最迟完成减最早完成。'},
+ {q:'② 关键工作的总时差必为【　】',a:['0','零'],e:'关键线路上所有工作总时差为 0，但总时差为 0 的工作可能在多条关键线路上。'},
+ {q:'④ 调整：压缩【　】的持续时间，或改变逻辑关系组织搭接',a:['关键工作'],e:'压缩非关键工作对总工期无效。'}]},
+{n:'验收组织与条件',it:[
+ {q:'① 顺序：单元工程→【　】→单位工程→合同工程完工→阶段验收→竣工验收',a:['分部'],e:'分部工程在单位工程之前。'},
+ {q:'③ 分部工程验收由【　】主持',a:['项目法人','委托监理'],e:'单位工程由项目法人主持；竣工验收由验收委员会主持。'},
+ {q:'④ 档案专项验收应在【　】前完成',a:['竣工验收'],e:'档案不齐不能竣工验收，这是硬门槛。'}]},
+{n:'质量评定',it:[
+ {q:'① 单元工程合格：主控项目全符合＋一般项目逐项【　】%以上符合',a:['70'],e:'优良是 90%；主控项目一票否决。'},
+ {q:'② 分部工程优良：全部合格＋【　】%以上优良＋主要单元工程全部优良',a:['70'],e:'只有"主要单元工程有 1 个仅合格"，结论必然是只能评合格。'},
+ {q:'④ 判定顺序：先看【　】项是否全优，这一条一票否决优良',a:['主要'],e:'主要单元、主要分部必须先全优。'}]},
+{n:'导流与围堰方案',it:[
+ {q:'① 窄河谷、山体雄厚能成洞→【　】导流；宽河谷、有阶地或古河道→明渠导流',a:['隧洞'],e:'只答"河谷窄"不给分，前提是山体雄厚能成洞。'},
+ {q:'③ 土石围堰便宜但【　】；混凝土围堰抗冲',a:['不禁冲','不耐冲'],e:'过水围堰必须做堰面堰脚防冲。'},
+ {q:'④ 堰顶高程＝设计水位＋【　】＋安全超高',a:['波浪爬高'],e:'三者缺一不可。'}]},
+{n:'灌浆与防渗',it:[
+ {q:'① 帷幕灌浆的作用是【　】、降低扬压力；固结灌浆是提高基岩强度和整体性',a:['防渗'],e:'"提高基岩强度"是固结灌浆，写错就是最高频错项。'},
+ {q:'③ 灌浆效果检查用【　】测单位吸水率，灌浆前后对比',a:['压水试验'],e:'检查孔数量一般不少于灌浆孔总数的 5%。'},
+ {q:'④ 防渗墙：造孔→【　】→清孔→泥浆下直升导管法浇筑',a:['泥浆固壁','固壁'],e:'泥浆固壁是成槽的关键，漏了必扣分。'}]},
+{n:'温控与裂缝防治',it:[
+ {q:'② 降低入仓温度：【　】、加冰或冷水拌和、低温时段浇筑',a:['预冷骨料','预冷'],e:'"提高入仓温度"是大忌，绝不能写进温控措施。'},
+ {q:'③ 加速散热：控制浇筑层厚、合理安排层间间歇、埋【　】通水',a:['冷却水管'],e:'通水冷却是大体积混凝土的常规手段。'},
+ {q:'④ 表面【　】：防止内外温差过大产生表面裂缝',a:['保温'],e:'夏季也要保温，防的是内外温差不是防冷。'}]},
+{n:'造价与变更计价',it:[
+ {q:'① 变更计价顺序：已标价清单有适用单价用【　】→有类似参照类似→都没有由承包人提出、监理人商定',a:['适用'],e:'三级顺序不能颠倒。'},
+ {q:'② 工程量偏差：超出约定幅度（常见【　】%）的部分按约定调整综合单价',a:['15','±15'],e:'超过 15% 的部分才调，不是全部重算。'},
+ {q:'③ 质量保证金总预留不高于结算总额的【　】%',a:['3'],e:'不是 5%，2020 年后统一压到 3%。'}]},
+{n:'合同效力与结算',it:[
+ {q:'① 无效情形：无资质或超越资质、【　】资质、该招标未招标或中标无效、违法分包转包',a:['借用','出借'],e:'借资质和出借资质是同一件事的两头，双方都受罚。'},
+ {q:'② 无效但验收【　】的，可参照合同约定折价补偿承包人',a:['合格'],e:'"无效也认钱，前提是验收合格"——答上就得分。'},
+ {q:'③ 优先受偿权行使期限【　】个月，自应付款之日起算',a:['18'],e:'不是 6 个月也不是 24 个月。'}]}
+];
+var FL={res:null,vals:{}};
+function nz(s){return (s||'').replace(/[\s，。、；：""''（）()【】·]/g,'').toLowerCase();}
+function fillOk(val,ans){var v=nz(val);if(!v)return false;for(var i=0;i<ans.length;i++){if(v.indexOf(nz(ans[i]))>-1)return true;}return false;}
+function fillTotal(){var n=0;for(var i=0;i<FILL.length;i++)n+=FILL[i].it.length;return n;}
+function vFill(){
+  var idx=0,total=fillTotal(),right=0;
+  if(FL.res){for(var k in FL.res)if(FL.res[k])right++;}
+  var h='<span class="back" data-go="#/tpl">‹ 返回模板</span>';
+  h+='<div class="hd"><h1>模板填空</h1><span class="v">'+total+' 空</span></div>';
+  h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9"><b>这些空就是考场上最容易卡住的地方。</b><br>填不出来说明这句还没背下来。填完提交，错的直接看答案，明天再来一遍。</div></div>';
+  if(FL.res){h+='<div class="card" style="text-align:center;padding:14px"><b style="font-size:15px;color:'+(right===total?'#0f766e':'#b45309')+'">'+right+' / '+total+'</b><div class="tiny muted" style="margin-top:4px">'+(right===total?'全对，这套模板可以放下了':'错的空下面标了答案，重点看那几个')+'</div></div>';}
+  for(var i=0;i<FILL.length;i++){
+    var g=FILL[i];
+    h+='<div class="card"><div class="sm" style="font-weight:800;color:#0b5f75;margin-bottom:9px">'+(i+1)+'. '+esc(g.n)+'</div>';
+    for(var j=0;j<g.it.length;j++){
+      var it=g.it[j],qid='f'+idx;
+      var ok=FL.res?(FL.res[qid]?1:0):-1;
+      var saved=FL.vals[qid]||'';
+      var html=esc(it.q).replace('【　】','<input id="'+qid+'" value="'+esc(saved).replace(/"/g,'&quot;')+'" style="width:118px;padding:3px 6px;border:1px solid '+(ok===1?'#0f766e':(ok===0?'#dc2626':'#cfdde6'))+';border-radius:5px;font-size:13px;font-family:inherit" placeholder="填这里">');
+      html=html.replace(/【　】/g,'<span style="display:inline-block;min-width:60px;border-bottom:1px dashed #9aa8b4">　</span>');
+      h+='<div class="tiny" style="line-height:2.1;color:#243b4a;margin-bottom:6px">'+html;
+      if(ok===0){h+='<div style="color:#dc2626;line-height:1.7;margin-top:2px">✗ 参考答案：<b>'+esc(it.a[0])+'</b>　'+esc(it.e)+'</div>';}
+      else if(ok===1){h+='<span style="color:#0f766e"> ✓</span>';}
+      h+='</div>';
+      idx++;
+    }
+    h+='</div>';
+  }
+  h+='<button class="btn" style="width:100%;margin-bottom:22px" data-fsub="1">'+(FL.res?'重新判一次':'提交判分')+'</button>';
+  return h;
+}
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  var sub=t.closest('[data-fsub]');
+  if(!sub)return;
+  var res={},vals={},i=0;
+  for(var a=0;a<FILL.length;a++){
+    for(var b=0;b<FILL[a].it.length;b++){
+      var qid='f'+i,el=document.getElementById(qid);
+      var v=el?el.value:'';
+      vals[qid]=v;res[qid]=fillOk(v,FILL[a].it[b].a);
+      i++;
+    }
+  }
+  FL.vals=vals;FL.res=res;
+  render();
 });
 render();
 </script>
