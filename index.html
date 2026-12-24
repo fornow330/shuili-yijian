@@ -1638,8 +1638,8 @@ function weekNo(){var s=new Date(S.start+'T00:00:00');var n=new Date();n.setHour
 function wkLabel(){var w=weekNo();return w===0?'预备周':'第 '+w+' 周';}
 function punch(){var t=todayStr();if(S.stats.days.indexOf(t)<0){S.stats.days.push(t);save();}}
 
-/* 间隔重复：错→当天复习，答对后按 1/3/7/15 天递增，连对 5 次毕业 */
-var SRS_DAYS=[1,3,7,15];
+/* 间隔重复：错→当天复习，答对后按 1/3/7/15/30 天递增，连对 6 次（最后间隔 30 天）毕业；同一考点每天只计一次 */
+var SRS_DAYS=[1,3,7,15,30];
 function addDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function ensureSrs(){S.srs=S.srs||{};for(var k in S.wrong){if(!S.srs[k]){S.srs[k]={lv:0,due:todayStr()};}}}
 function dueList(){ensureSrs();var t=todayStr(),r=[];for(var k in S.srs){if(S.srs[k].due<=t){r.push(parseInt(k,10));}}return r;}
@@ -1651,8 +1651,21 @@ function wkAdd(qi,ok){
   o.ans++;if(ok){o.right++;}else{o.wrong++;var c=classify(BANK[qi]);o.cat[c]=(o.cat[c]||0)+1;}
   S.wk[k]=o;
 }
-function markWrong(i){S.wrong[String(i)]={n:((S.wrong[String(i)]||{}).n||0)+1};S.srs=S.srs||{};S.srs[String(i)]={lv:0,due:todayStr()};save();}
-function markRight(i){var k=String(i);if(S.srs&&S.srs[k]){var lv=(S.srs[k].lv||0)+1;if(lv>SRS_DAYS.length){delete S.srs[k];delete S.wrong[k];}else{S.srs[k]={lv:lv,due:addDays(SRS_DAYS[lv-1])};}save();}}
+function markWrong(i){S.wrong[String(i)]={n:((S.wrong[String(i)]||{}).n||0)+1};S.srs=S.srs||{};S.srs[String(i)]={lv:0,due:todayStr(),last:todayStr()};save();}
+function markRight(i){
+  var k=String(i);
+  if(!S.srs||!S.srs[k])return 'new';
+  var e=S.srs[k],t=todayStr();
+  if(e.last===t)return false;
+  if(e.due&&e.due>t)return false;
+  var lv=(e.lv||0)+1;
+  if(lv>SRS_DAYS.length){
+    var gap=SRS_DAYS[SRS_DAYS.length-1];
+    if(gap>=21){delete S.srs[k];delete S.wrong[k];save();return 'grad';}
+    S.srs[k]={lv:SRS_DAYS.length,due:addDays(gap),last:t};save();return 'hold';
+  }
+  S.srs[k]={lv:lv,due:addDays(SRS_DAYS[lv-1]),last:t};save();return 'up';
+}
 function parsePts(s){var m=/（(\d+)分）/.exec(s);return m?parseInt(m[1],10):1;}
 function caseTotal(c){var t=0;for(var i=0;i<c.score.length;i++){t+=parsePts(c.score[i]);}return t;}
 function doneCount(){var c=0;for(var w=1;w<=PLAN.length;w++){if(planDone(w))c++;}return c;}
@@ -1672,7 +1685,7 @@ function vHome(){
   var prw=planReadCnt(Math.max(1,wn));
   if(prw.t>0){h+='<div class="tiny muted" style="margin-bottom:10px">本周精讲：'+prw.n+'/'+prw.t+' 个单元已读'+(planDone(Math.max(1,wn))?'　✅ 本周已完成':'')+'</div>';}
   h+='<div class="bar"><i style="width:'+pct+'%"></i></div><div class="tiny muted" style="margin-top:6px">已完成 '+dc+'/'+PLAN.length+' 周</div></div>';
-  h+='<div class="grid2"><div class="stat"><div class="n">'+S.stats.days.length+'</div><div class="t">累计学习天数</div></div><div class="stat"><div class="n">'+Object.keys(S.wrong).length+'</div><div class="t">待清错题</div></div></div>';
+  h+='<div class="grid2"><div class="stat"><div class="n">'+S.stats.days.length+'</div><div class="t">累计学习天数</div></div><div class="stat"><div class="n">'+wrongGroupCount()+'</div><div class="t">待清错题</div></div></div>';
   h+='<div class="card" style="margin-top:12px"><b style="font-size:15px">今天做点什么？</b><div class="tiny muted" style="margin:6px 0 12px">每次 15~25 分钟，一天一到两块足够。</div>';
   var dnow=dueList().length;
   if(dnow>0){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+Math.min(10,dnow)+' 题（到期的错题）</button>';}
@@ -1723,7 +1736,7 @@ function vReport(){
   else if(cr>=70)tip='基础在动，但错题还在累积。把本周错题所在章节的专项练再做一遍，比继续刷新题划算。';
   else tip='正确率偏低，说明这一章还没读懂。回精讲把该章过一遍，再来做专项练，别在题海里硬碰。';
   h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="tiny" style="color:#0b5566;line-height:1.8">'+tip+'</div></div>';
-  h+='<div class="card"><div class="sm"><b>累计</b></div><div class="tiny muted" style="margin-top:7px;line-height:1.9">答题 '+S.stats.ans+' 道　正确率 '+acc()+'%　学习 '+S.stats.days.length+' 天<br>待清错题 '+Object.keys(S.wrong).length+' 道　精讲已读 '+readUnits()+'/'+UNITS.length+' 单元　计划完成 '+doneCount()+'/'+PLAN.length+' 周</div></div>';
+  h+='<div class="card"><div class="sm"><b>累计</b></div><div class="tiny muted" style="margin-top:7px;line-height:1.9">答题 '+S.stats.ans+' 道　正确率 '+acc()+'%　学习 '+S.stats.days.length+' 天<br>待清错题 '+wrongGroupCount()+' 道　精讲已读 '+readUnits()+'/'+UNITS.length+' 单元　计划完成 '+doneCount()+'/'+PLAN.length+' 周</div></div>';
   h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-go="#/plan">‹ 返回计划</button>';
   return h;
 }
@@ -1945,38 +1958,55 @@ function delWrong(i){
   save();
 }
 function countDueCate(ck){
-  var n=0,td=todayStr();
+  var n=0,td=todayStr(),seen={};
   for(var k in S.wrong){
     var i=parseInt(k,10);
-    if(isNaN(i)||i<0||i>=BANK.length)continue;
+    if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
     if(classify(BANK[i])!==ck)continue;
+    var gk=qKey(BANK[i].q);if(seen[gk])continue;
     var d=(S.srs[k]||{}).due;
-    if(!d||d<=td)n++;
+    if(!d||d<=td){seen[gk]=1;n++;}
   }
   return n;
 }
 function countWrongCate(ck){
-  var n=0;
-  for(var k in S.wrong){var i=parseInt(k,10);if(!isNaN(i)&&i>=0&&i<BANK.length&&classify(BANK[i])===ck)n++;}
+  var n=0,seen={};
+  for(var k in S.wrong){
+    var i=parseInt(k,10);
+    if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
+    if(classify(BANK[i])!==ck)continue;
+    var gk=qKey(BANK[i].q);if(seen[gk])continue;seen[gk]=1;n++;
+  }
   return n;
 }
 function vWrong(){
   ensureSrs();
-  var t=todayStr(),all=[],catCnt={},dueN=0;
+  var t=todayStr(),all=[],gmap={},catCnt={},dueN=0,rawN=0;
   for(var k in S.wrong){
     var i=parseInt(k,10);
-    if(isNaN(i)||i<0||i>=BANK.length)continue;
-    var c=classify(BANK[i]);
-    all.push({i:i,c:c,n:(S.wrong[k]||{}).n||1,due:(S.srs[k]||{}).due||t,lv:(S.srs[k]||{}).lv||0});
-    catCnt[c]=(catCnt[c]||0)+1;
-    if(((S.srs[k]||{}).due||t)<=t)dueN++;
+    if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
+    rawN++;
+    var c=classify(BANK[i]),gk=qKey(BANK[i].q),due=(S.srs[k]||{}).due||t,lv=(S.srs[k]||{}).lv||0,cnt=(S.wrong[k]||{}).n||1;
+    var G=gmap[gk];
+    if(!G){G=gmap[gk]={g:gk,i:i,c:c,n:0,due:due,lv:lv,ids:[],cnt:0};all.push(G);}
+    G.ids.push(i);
+    G.n+=cnt;
+    G.cnt++;
+    if(due<G.due)G.due=due;
+    if(lv>G.lv)G.lv=lv;
+  }
+  for(var y0=0;y0<all.length;y0++){
+    var G0=all[y0];
+    catCnt[G0.c]=(catCnt[G0.c]||0)+1;
+    if(G0.due<=t)dueN++;
   }
   all.sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:0;});
   var h='<span class="back" data-go="#/quiz" data-reset="1">‹ 返回练手池</span>';
-  h+='<div class="hd"><h1>错题本</h1><span class="v">'+all.length+' 题</span></div>';
-  h+='<div class="grid2"><div class="stat"><div class="n">'+all.length+'</div><div class="t">错题总数</div></div><div class="stat"><div class="n" style="color:'+(dueN?'#b45309':'#0f766e')+'">'+dueN+'</div><div class="t">今日该复习</div></div></div>';
+  h+='<div class="hd"><h1>错题本</h1><span class="v">'+all.length+' 个考点</span></div>';
+  h+='<div class="grid2"><div class="stat"><div class="n">'+all.length+'</div><div class="t">考点数</div></div><div class="stat"><div class="n" style="color:'+(dueN?'#b45309':'#0f766e')+'">'+dueN+'</div><div class="t">今日该复习</div></div></div>';
+  if(rawN>all.length){h+='<div class="card" style="padding:11px 13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="tiny muted" style="color:#0b5566;line-height:1.8">'+rawN+' 道错题按题干归并成 '+all.length+' 个考点——同一个考点会从不同角度反复问，错一次就算这个点没掌握，换个问法照样考。</div></div>';}
   if(!all.length){
-    h+='<div class="card" style="text-align:center;padding:26px 16px"><div class="sm muted">错题本是空的。答错的题会自动进来，连续答对 5 次后自动毕业。</div></div>';
+    h+='<div class="card" style="text-align:center;padding:26px 16px"><div class="sm muted">错题本是空的。答错的题会自动进来，要连续答对 6 次、最后一次间隔到 30 天，才会移出。</div></div>';
     h+='<button class="btn" style="width:100%" data-mode="mix">去刷题（10 道）</button>';
     return h;
   }
@@ -1985,23 +2015,23 @@ function vWrong(){
   for(var x=0;x<ks.length;x++){h+='<span class="chip" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
   h+='</div></div>';
   if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:10px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
-  h+='<div class="card" style="margin-bottom:12px"><div class="sm" style="margin-bottom:6px"><b>按章节清卷</b></div><div class="tiny muted" style="margin-bottom:9px">把这章的错题串成一张卷，最多 15 题。答对按 1/3/7/15 天推进，连对 5 次毕业——不是答一次就清掉，这是故意的。</div><div class="chips">';
+  h+='<div class="card" style="margin-bottom:12px"><div class="sm" style="margin-bottom:6px"><b>按章节清卷</b></div><div class="tiny muted" style="margin-bottom:9px">把这章的错题串成一张卷，最多 15 题。答对按 1/3/7/15/30 天推进，连对 6 次才毕业——不是答一次就清掉，这是故意的。</div><div class="chips">';
   var cks=Object.keys(catCnt);cks.sort(function(a,b){return catCnt[b]-catCnt[a];});
   for(var z=0;z<cks.length;z++){h+='<span class="chip" data-wq="'+cks[z]+'">'+esc(cateName(cks[z]))+' '+catCnt[cks[z]]+' 题</span>';}
   h+='</div></div>';
-  h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。连续答对 5 次会自动从错题本移出。</div></div>';
+  h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不会推进进度——这是防自欺的，别绕。</div></div>';
   var WCF=window._wcf||'';
   for(var y=0;y<all.length;y++){
     var it=all[y];
     if(WCF&&it.c!==WCF)continue;
     var q=BANK[it.i];
-    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'</div>';
+    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+'</div>';
     h+='<div style="font-size:14px;line-height:1.7">'+esc(q.q)+'</div>';
     h+='<div class="tiny" style="margin-top:6px;color:#0f766e">正确答案：'+esc(ansOf(q))+'</div>';
-    h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1;padding:8px" data-oneq="'+it.i+'">重练这题</button><button class="btn ghost" style="flex:1;padding:8px;color:#9b2c2c" data-delw="'+it.i+'">移出错题本</button></div></div>';
+    h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1;padding:8px" data-oneq="'+it.i+'">重练这题</button><button class="btn ghost" style="flex:1;padding:8px;color:#9b2c2c" data-delg="'+esc(it.g)+'">移出这个考点</button></div></div>';
   }
   if(all.length){
-    h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="tiny muted" style="line-height:1.9;color:#8a4b09">'+(window._cwArm?'确认清空全部 '+all.length+' 道错题？清空后不能恢复，如果之前导出过进度备份，可以从“进度备份”里再导回来。':'v27 及更早版本有个判分缺陷：部分题答对了也被判错，可能让错题本混进“假错题”。要是觉得本子已经不可信，可以整体清空重来。')+'</div><button class="btn '+(window._cwArm?'':'ghost')+'" style="width:100%;margin-top:9px'+(window._cwArm?';background:#be123c':'')+'" data-clearw="1">'+(window._cwArm?'确认清空':'清空全部错题')+'</button></div>';
+    h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="tiny muted" style="line-height:1.9;color:#8a4b09">'+(window._cwArm?'确认清空全部 '+all.length+' 个考点的错题？清空后不能恢复，如果之前导出过进度备份，可以从“进度备份”里再导回来。':'v27 及更早版本有个判分缺陷：部分题答对了也被判错，可能让错题本混进“假错题”。要是觉得本子已经不可信，可以整体清空重来。')+'</div><button class="btn '+(window._cwArm?'':'ghost')+'" style="width:100%;margin-top:9px'+(window._cwArm?';background:#be123c':'')+'" data-clearw="1">'+(window._cwArm?'确认清空':'清空全部错题')+'</button></div>';
   }
   return h;
 }
@@ -2010,8 +2040,8 @@ function vQuiz(){
   if(!QZ.list.length){
     var h='<div class="hd"><h1>练手池</h1><span class="v">'+esc(subName(curSub()))+' '+subCnt(curSub())+' 题</span></div>';
     h+='<div class="card"><div class="grid2"><div class="stat"><div class="n">'+S.stats.ans+'</div><div class="t">累计答题</div></div><div class="stat"><div class="n">'+acc()+'%</div><div class="t">总正确率</div></div></div>';
-    h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+S.stats.best+'</div><div class="t">最高连对</div></div><div class="stat"><div class="n">'+Object.keys(S.wrong).length+'</div><div class="t">错题待清</div></div></div></div>';
-    var wn=Object.keys(S.wrong).length,dn=dueList().length;
+    h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+S.stats.best+'</div><div class="t">最高连对</div></div><div class="stat"><div class="n">'+wrongGroupCount()+'</div><div class="t">错题待清</div></div></div></div>';
+    var wn=wrongGroupCount(),dn=dueList().length;
     if(dn>0){
       h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+dn+' 题（按遗忘曲线）</button>';
     }
@@ -2042,7 +2072,7 @@ function vQuiz(){
     if(QZ.wc){
       var lf=countWrongCate(QZ.cate),ld=countDueCate(QZ.cate);
       h2+='<div class="card" style="padding:12px 14px;line-height:1.8"><b>'+esc(cateName(QZ.cate))+'</b>　这卷答对 <b>'+QZ.right+'</b> / '+QZ.list.length+'。<br>';
-      h2+='答对的题已推到下次复习（1 天起，逐次 3 / 7 / 15 天），到日子自动回到错题本；<b>连对 5 次才真毕业</b>，所以这章队列里还有 '+lf+' 题，其中今天到期 '+ld+' 题。';
+      h2+='答对的题已推到下次复习（1 天起，逐次 3 / 7 / 15 / 30 天），到日子自动回到错题本；<b>连对 6 次才真毕业</b>，所以这章队列里还有 '+lf+' 题，其中今天到期 '+ld+' 题。';
       if(!ld)h2+='<div class="tiny muted" style="margin-top:7px">今天到期的已经清完了。硬刷刚才做过的题没有意义——隔天再来。</div>';
       h2+='</div>';
     }
@@ -2059,7 +2089,7 @@ function vQuiz(){
     h3+='<button class="'+cls+'" data-pick="'+o+'"><span class="k">'+'ABCDE'[o]+'</span>'+esc(q.o[o])+'</button>';
   }
   if(QZ.pick>=0){
-    h3+='<div class="expl"><b>'+(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a])+'</b><br>'+esc(q.e)+'</div>';
+    h3+='<div class="expl"><b>'+(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a])+'</b>'+(QZ.pick===q.a&&QZ.credited===false?'<span class="tiny" style="color:#b45309;font-weight:700">　这题今天已经计过一次，不再推进记忆进度</span>':'')+'<br>'+esc(q.e)+'</div>';
     h3+='<button class="btn" style="width:100%;margin-top:12px" data-next="1">'+(QZ.i+1>=QZ.list.length?'看结果':'下一题')+'</button>';
   }
   h3+='</div>';
@@ -2198,6 +2228,8 @@ document.addEventListener('click',function(e){
   if(oq){startQuiz('one',oq.getAttribute('data-oneq'));return;}
   var dw=t.closest('[data-delw]');
   if(dw){delWrong(parseInt(dw.getAttribute('data-delw'),10));render();return;}
+  var dg=t.closest('[data-delg]');
+  if(dg){delWrongGroup(dg.getAttribute('data-delg'));render();return;}
   var cw2=t.closest('[data-clearw]');
   if(cw2){
     if(!window._cwArm){window._cwArm=1;render();return;}
@@ -2212,7 +2244,7 @@ document.addEventListener('click',function(e){
     var qa=q.a;
     var okA=(Object.prototype.toString.call(qa)==='[object Array]')?((qa.length===1&&idx===qa[0])):(idx===qa);
     wkAdd(qi,okA);
-    if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;markRight(qi);}
+    if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi);}
     else{QZ.streak=0;markWrong(qi);}
     punch();save();render();return;
   }
@@ -2682,6 +2714,26 @@ document.addEventListener('click',function(e){
 });
 
 /* ===== v26 学习数据看板 ===== */
+function wrongGroupCount(){
+  var seen={},n=0;
+  for(var k in S.wrong){
+    var i=parseInt(k,10);
+    if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
+    var kk=qKey(BANK[i].q);
+    if(seen[kk])continue;seen[kk]=1;n++;
+  }
+  return n;
+}
+function delWrongGroup(g){
+  var del=[];
+  for(var k in S.wrong){
+    var i=parseInt(k,10);
+    if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
+    if(qKey(BANK[i].q)===g)del.push(String(i));
+  }
+  for(var x=0;x<del.length;x++){delete S.wrong[del[x]];if(S.srs)delete S.srs[del[x]];}
+  save();
+}
 function ansOf(q){
   if(!q||!q.o)return '';
   var a=q.a;
@@ -2699,8 +2751,11 @@ function dashStreak(){
   return n;
 }
 function vDash(){
-  var byCate={},bySub={},tot=0;
-  for(var k in S.wrong){var q=BANK[parseInt(k,10)];if(!q)continue;var c=classify(q);
+  var byCate={},bySub={},tot=0,gseen={};
+  for(var k in S.wrong){
+    var q=BANK[parseInt(k,10)];if(!q)continue;
+    var gk=qKey(q.q);if(gseen[gk])continue;gseen[gk]=1;
+    var c=classify(q);
     byCate[c]=(byCate[c]||0)+1;var su=subOfCate(c);bySub[su]=(bySub[su]||0)+1;tot++;}
   var t=todayStr(),srs={due:0,d3:0,d7:0,far:0};
   for(var k2 in (S.srs||{})){var dd=ddiff(S.srs[k2].due,t);
@@ -2712,7 +2767,7 @@ function vDash(){
   h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+st+'</div><div class="t">学习天数</div></div><div class="stat"><div class="n" style="color:'+(stk>=3?'#0f766e':'#b45309')+'">'+stk+'</div><div class="t">连续天数</div></div></div>';
 
   // 四科未清错题
-  h+='<div class="card"><b style="font-size:15px">四科未清错题</b><div class="tiny muted" style="margin:5px 0 11px">错题清完才真的算会。条越长，这科欠账越多。</div>';
+  h+='<div class="card"><b style="font-size:15px">四科未清考点</b><div class="tiny muted" style="margin:5px 0 11px">按题干归并后的考点数。条越长，这科欠账越多。</div>';
   var mx=1;for(var a in bySub)if(bySub[a]>mx)mx=bySub[a];
   for(var i=0;i<SUBJ.length;i++){
     var sk=SUBJ[i].k,n=bySub[sk]||0,pct=Math.round(n/mx*100);
@@ -2739,7 +2794,7 @@ function vDash(){
   h+='</div>';
 
   // SRS 分布
-  h+='<div class="card"><b style="font-size:15px">记忆调度分布</b><div class="tiny muted" style="margin:5px 0 10px">1→3→7→15 天，连对 5 次毕业。</div>';
+  h+='<div class="card"><b style="font-size:15px">记忆调度分布</b><div class="tiny muted" style="margin:5px 0 10px">1→3→7→15→30 天，连对 6 次毕业；同一考点每天只计一次。</div>';
   var rows=[['今天到期',srs.due,'#be123c'],['1–3 天',srs.d3,'#0e7490'],['4–7 天',srs.d7,'#0e7490'],['7 天以上',srs.far,'#8a9aa8']];
   var sm=1;for(var r=0;r<rows.length;r++)if(rows[r][1]>sm)sm=rows[r][1];
   for(var r2=0;r2<rows.length;r2++){
