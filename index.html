@@ -2001,6 +2001,7 @@ function vQuiz(){
     h+='<button class="btn '+(wn?'line':'ghost')+'" style="width:100%;'+(wn?'':'opacity:.45')+'" '+(wn?'data-mode="wrong"':'disabled')+'>只练错题（'+wn+'）</button>';
     h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/wrong">打开错题本（'+wn+' 道，按到期日排）</button>';
     h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/zt">历年真题（2016–2025）</button>';
+    h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/card">公式速查（21 条，可遮住自测）</button>';
     h+='<div class="note">答对进下一题，答错自动进错题本。连对会累计，目标是稳定 8/10。<br>题库现为四科合计 '+BANK.length+' 道单选多选 + '+MBANK.length+' 道多选：水利 '+subCnt('sl')+'、法规 '+subCnt('fg')+'、经济 '+subCnt('jj')+'、管理 '+subCnt('gl')+'。同一考点会从不同角度反复问，这不是重复凑数——记住的标准是换个问法也能答对。</div>';
     var cm=cateMap(),cnt={};
     for(var ci=0;ci<BANK.length;ci++){var ck=cm[ci];cnt[ck]=(cnt[ck]||0)+1;}
@@ -2079,6 +2080,7 @@ function render(){
   else if(v==='casew')html=vCaseW(id);
   else if(v==='tpl')html=vTpl();
   else if(v==='fill')html=vFill();
+  else if(v==='card')html=vCard();
   else if(v==='wrong')html=vWrong();
   else if(v==='game')html=vGame();
   else if(v==='exam')html=vExam();
@@ -2505,6 +2507,70 @@ document.addEventListener('click',function(e){
   }
   FL.vals=vals;FL.res=res;
   render();
+});
+
+/* ===== v24 公式速查卡 ===== */
+var CARDS=[
+{g:'资金时间价值',it:[
+ {n:'一次支付终值',f:'F = P × (1+i)^n',d:'已知现在的 P，求 n 年后的本利和。系数 (1+i)^n 记作 (F/P,i,n)。'},
+ {n:'一次支付现值',f:'P = F ÷ (1+i)^n',d:'把将来的钱折回现在。终值系数与现值系数互为倒数，乘积为 1。'},
+ {n:'年金终值',f:'F = A × [(1+i)^n − 1] ÷ i',d:'每年年末等额存 A，n 年后本利和。注意是年末存，年初存要多乘一次 (1+i)。'},
+ {n:'偿债基金',f:'A = F × i ÷ [(1+i)^n − 1]',d:'为了 n 年后拿到 F，每年年末要存多少。与年金终值互为倒数。'},
+ {n:'年金现值',f:'P = A × [(1+i)^n − 1] ÷ [i × (1+i)^n]',d:'每年年末收 A，连续 n 年，折算到现在的价值。工程经济里最常用。'},
+ {n:'资本回收',f:'A = P × i × (1+i)^n ÷ [(1+i)^n − 1]',d:'借了 P，分 n 年每年年末等额还多少。与年金现值互为倒数。'}]},
+{g:'经济效果评价',it:[
+ {n:'财务净现值 FNPV',f:'FNPV = Σ (CI − CO)_t × (1+i_c)^(−t)',d:'全部折到第 0 年求和。FNPV > 0 说明达到并超过基准收益率，项目可行。'},
+ {n:'财务内部收益率 FIRR',f:'令 FNPV = 0 求出的折现率 i',d:'FIRR ≥ 基准收益率 i_c 才可行。手算用试算法加线性内插。'},
+ {n:'静态投资回收期',f:'P_t =（累计净现金流转正的年份 − 1）+ |上年累计| ÷ 当年净现金流',d:'按整年加小数算，别直接拿投资额除以年收益。'},
+ {n:'总投资收益率 ROI',f:'ROI = EBIT ÷ TI × 100%',d:'EBIT 是息税前利润，TI 是总投资。分母不是资本金。'},
+ {n:'资本金净利润率 ROE',f:'ROE = NP ÷ EC × 100%',d:'NP 是净利润，EC 是资本金。别和 ROI 混用分母。'}]},
+{g:'价值工程与设备更新',it:[
+ {n:'价值系数',f:'V = F ÷ C',d:'F 是功能评价值，C 是现实成本。V < 1 成本偏高，是改进对象；V > 1 说明成本偏低或功能过剩。'},
+ {n:'成本降低额',f:'成本降低额 = 现实成本 − 目标成本',d:'目标成本由功能评价值推算，不是随便压价。'},
+ {n:'年平均使用成本',f:'= (原值 − 净残值) ÷ 使用年限 + 年均运行成本',d:'经济寿命就是让这个值最小的那个年限。运行成本逐年升高，所以不是用得越久越省。'}]},
+{g:'网络计划',it:[
+ {n:'总时差',f:'TF = LS − ES = LF − EF',d:'不影响总工期的机动时间。关键工作 TF = 0。'},
+ {n:'自由时差',f:'FF = min(紧后工作 ES) − EF',d:'不影响紧后工作最早开始的机动时间。自由时差一定不大于总时差。'},
+ {n:'计算工期',f:'T = 各条线路持续时间之和的最大值',d:'正推取最大，逆推取最小。工期延误只有超过总时差的部分才影响总工期。'}]},
+{g:'水利工程造价',it:[
+ {n:'单价构成',f:'单价 = 直接费 + 间接费 + 利润 + 税金',d:'四级逐层累加，每一级的基数不同，别用同一个基数乘加起来。'},
+ {n:'间接费',f:'间接费 = 直接费 × 间接费费率',d:'基数通常是直接费。'},
+ {n:'利润',f:'利润 = (直接费 + 间接费) × 利润率',d:'基数是前两项之和，不含税金。'},
+ {n:'税金',f:'税金 = (直接费 + 间接费 + 利润) × 9%',d:'现行增值税一般计税 9%，基数含利润。'}]}
+];
+var CD={hide:{}};
+function vCard(){
+  var total=0;for(var i=0;i<CARDS.length;i++)total+=CARDS[i].it.length;
+  var h='<span class="back" data-go="#/quiz">‹ 返回练手池</span>';
+  h+='<div class="hd"><h1>公式速查</h1><span class="v">'+total+' 条</span></div>';
+  h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9"><b>点一下卡片，公式会藏起来。</b><br>先自己默一遍再点开对——看得懂公式和写得出公式，是两回事，考场上要的是后者。</div></div>';
+  var k=0;
+  for(var i=0;i<CARDS.length;i++){
+    var g=CARDS[i];
+    h+='<div class="card"><div class="sm" style="font-weight:800;color:#0b5f75;margin-bottom:10px">'+esc(g.g)+'</div>';
+    for(var j=0;j<g.it.length;j++){
+      var it=g.it[j],id='c'+k,hide=!!CD.hide[id];
+      h+='<div style="padding:9px 0;border-bottom:1px solid #eef3f6;cursor:pointer" data-card="'+id+'">';
+      h+='<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span style="font-size:13px;font-weight:700;color:#243b4a">'+esc(it.n)+'</span>';
+      h+='<span style="font-size:11px;color:#8a9aa8">'+(hide?'点开看':'点住藏')+'</span></div>';
+      if(hide){
+        h+='<div style="font-size:14px;color:#9aa8b4;padding:8px 0 2px;letter-spacing:2px">— — — — —</div>';
+      }else{
+        h+='<div style="font-size:14.5px;line-height:1.9;color:#0e7490;font-weight:700;padding:5px 0 2px;word-break:break-word">'+esc(it.f)+'</div>';
+        h+='<div class="tiny muted" style="line-height:1.75">'+esc(it.d)+'</div>';
+      }
+      h+='</div>';
+      k++;
+    }
+    h+='</div>';
+  }
+  h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="sm" style="color:#8a4b09;line-height:1.9"><b>考场提醒</b><br>一建经济允许带无存储功能的计算器。年金系数表不给，全靠按计算器——所以公式必须背到不用想，按数字就是。</div></div>';
+  return h;
+}
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  var c=t.closest('[data-card]');
+  if(c){var id=c.getAttribute('data-card');CD.hide[id]=!CD.hide[id];render();return;}
 });
 render();
 </script>
