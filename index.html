@@ -1723,7 +1723,9 @@ function vHome(){
   h+='<div class="grid2"><div class="stat"><div class="n">'+S.stats.days.length+'</div><div class="t">累计学习天数</div></div><div class="stat"><div class="n">'+wrongGroupCount()+'</div><div class="t">待清错题</div></div></div>';
   h+='<div class="card" style="margin-top:12px"><b style="font-size:15px">今天做点什么？</b><div class="tiny muted" style="margin:6px 0 12px">每次 15~25 分钟，一天一到两块足够。</div>';
   var dnow=dueList().length;
-  if(dnow>0){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+Math.min(10,dnow)+' 题（到期的错题）</button>';}
+  var drn=drillPool().length;
+  if(drn>=3){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#be123c" data-mode="drill">今日攻坚 '+drn+' 题（到期 + 最难的混编）</button>';}
+  else if(dnow>0){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+Math.min(10,dnow)+' 题（到期的错题）</button>';}
   var _dl=daysLeft();
   h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#0e7490" data-go="#/sprint">考前 30 天冲刺'+( _dl>0&&_dl<=30?'（D-'+_dl+'）':'')+'</button>';
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
@@ -1944,6 +1946,35 @@ function pickN(pool,n){
   }
   return out;
 }
+/* 每日攻坚：今日到期优先 + 难度最高者补齐，共 10 题，按题干去重 */
+function drillPool(){
+  var td=todayStr(),seen={},out=[],dueA=[],hardA=[];
+  for(var k in S.wrong){
+    var i=parseInt(k,10);
+    if(isNaN(i)||i<0||i>=BANK.length)continue;
+    var q=BANK[i];if(!q)continue;
+    var gk=qKey(q.q);if(seen[gk])continue;
+    var r=S.srs[k]||{};
+    var du=r.due;
+    if(du&&du<=td)dueA.push({i:i,g:gk,S:(+r.S||1),D:(+r.D||5)});
+    else hardA.push({i:i,g:gk,S:(+r.S||1),D:(+r.D||5)});
+  }
+  // 到期题：稳定度低的先看（快断了）
+  dueA.sort(function(a,b){return a.S-b.S||b.D-a.D;});
+  // 非到期：难度高的先练
+  hardA.sort(function(a,b){return b.D-a.D||a.S-b.S;});
+  var added={};
+  function take(arr,limit){
+    for(var j=0;j<arr.length&&out.length<limit;j++){
+      var id=arr[j].i;
+      if(added[id])continue;
+      added[id]=1;out.push(id);
+    }
+  }
+  take(dueA,10);
+  take(hardA,10);
+  return shuffleArr(out).slice(0,10);
+}
 function startQuiz(mode,cate){
   var pool=[],cm=cateMap();
   if(mode==='one'){
@@ -1978,12 +2009,15 @@ function startQuiz(mode,cate){
     pool=shuffleArr(dueList().filter(function(x){return x>=0&&x<BANK.length;}));
     pool=pickN(pool,10);
     if(!pool.length){return;}
+  }else if(mode==='drill'){
+    pool=drillPool();
+    if(!pool.length){return;}
   }else{
     pool=subPool();
     for(var a=pool.length-1;a>0;a--){var b=Math.floor(Math.random()*(a+1));var t=pool[a];pool[a]=pool[b];pool[b]=t;}
     pool=pickN(pool,10);
   }
-  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||'',wc:mode==='wchapter'?1:0};
+  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||'',wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0};
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';render();}
 }
 function delWrong(i){
@@ -2836,6 +2870,8 @@ function vDash(){
     h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+rows[r2][0]+'</span><span style="font-weight:700;color:'+rows[r2][2]+'">'+rows[r2][1]+'</span></div>';
     h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(rows[r2][1]/sm*100)+'%;background:'+rows[r2][2]+'"></i></div></div>';
   }
+  var drn2=drillPool().length;
+  if(drn2>=3){h+='<button class="btn" style="width:100%;margin-top:6px;background:#be123c" data-mode="drill">今日攻坚 '+drn2+' 题（到期 + 最难的混编）</button>';}
   h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button></div>';
 
   // 稳定度分布 + 硬骨头
