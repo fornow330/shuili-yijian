@@ -1670,6 +1670,18 @@ function vExamResult(){
 
 var WHY=[{k:'a',n:'不会',d:'知识点本身没掌握'},{k:'b',n:'记混',d:'几个概念搅在一起'},{k:'c',n:'看错题',d:'会做，但读题/审题出错'},{k:'d',n:'蒙的',d:'靠猜，答对也不稳'}];
 function whyName(k){for(var i=0;i<WHY.length;i++)if(WHY[i].k===k)return WHY[i].n;return '';}
+function whyByCate(){
+  var r={},cm=cateMap();
+  for(var k in (S.why||{})){
+    var v=S.why[k],c='';
+    if(k.charAt(0)==='m'){var mi=parseInt(k.slice(1),10),mq=MBANK[mi];if(!mq)continue;c=mq.k||classify(mq);}
+    else{var bi=parseInt(k,10);if(isNaN(bi)||!BANK[bi])continue;c=classify(BANK[bi]);}
+    if(!c||c==='qt')continue;
+    if(!r[c])r[c]={a:0,b:0,c:0,d:0,tot:0};
+    if(r[c][v]!==undefined){r[c][v]++;r[c].tot++;}
+  }
+  return r;
+}
 function whyStat(){
   var r={a:0,b:0,c:0,d:0,tot:0};
   for(var k in (S.why||{})){
@@ -3186,6 +3198,48 @@ function vDash(){
       h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(wv/wmx2*100)+'%;background:'+wr[3]+'"></i></div></div>';
     }
     h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;margin-top:9px;padding-top:9px;line-height:1.85">最多的是「<b>'+wtop[1]+'</b>」（'+ws2[wtop[0]]+' 道）：'+wtop[4]+'。</div>';
+    // 错因 × 章节
+    var wbc=whyByCate(),warr=[];
+    for(var wc in wbc)warr.push([wc,wbc[wc]]);
+    if(warr.length>1){
+      warr.sort(function(x,y){return y[1].tot-x[1].tot;});
+      var wshow=warr.slice(0,8);
+      h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">哪一章错在哪一步</div><div class="tiny muted" style="margin-bottom:7px">同一章如果集中在一类，补法就很明确。</div>';
+      h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:#8a9aa8"><td style="padding:4px 3px;border-bottom:1px solid #e8eef2">章节</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">不会</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">记混</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">看错</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">蒙</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2">主要问题</td></tr>';
+      for(var wr2=0;wr2<wshow.length;wr2++){
+        var ck2=wshow[wr2][0],cv=wshow[wr2][1];
+        var kk=['a','b','c','d'],kn=['不会','记混','看错','蒙'],mxx=0,mk2='';
+        for(var z2=0;z2<4;z2++)if(cv[kk[z2]]>mxx){mxx=cv[kk[z2]];mk2=kk[z2];}
+        var weak=(mxx>=3&&mxx/cv.tot>=0.6);
+        h+='<tr><td style="padding:4px 3px;border-bottom:1px solid #f4f8fa">'+esc(cateName(ck2))+'</td>';
+        for(var z3=0;z3<4;z3++){
+          var vv=cv[kk[z3]];
+          h+='<td style="padding:4px 3px;border-bottom:1px solid #f4f8fa;text-align:center;'+(vv?'font-weight:700;color:'+(kk[z3]==='d'?'#8a9aa8':(kk[z3]==='c'?'#0e7490':'#be123c')):'color:#c8d4dc')+'">'+(vv||'-')+'</td>';
+        }
+        h+='<td style="padding:4px 3px;border-bottom:1px solid #f4f8fa;'+(weak?'color:#b45309;font-weight:700':'color:#8a9aa8')+'">'+esc(kn[kk.indexOf(mk2)])+(weak?'（集中）':'')+'</td></tr>';
+      }
+      h+='</table></div>';
+      // 结论
+      var flag=[];
+      for(var wr3=0;wr3<warr.length;wr3++){
+        var cv3=warr[wr3][1],bs=0,bk='';
+        for(var z4=0;z4<4;z4++)if(cv3[kk[z4]]>bs){bs=cv3[kk[z4]];bk=kk[z4];}
+        if(bs>=3&&bs/cv3.tot>=0.6)flag.push({c:warr[wr3][0],k:bk,n:bs});
+      }
+      if(flag.length){
+        h+='<div style="margin-top:9px;padding:9px 11px;background:#fff8ed;border-radius:8px;line-height:1.85"><div class="tiny" style="color:#8a4b09;font-weight:700;margin-bottom:3px">这几章的问题很集中</div>';
+        for(var fl=0;fl<Math.min(3,flag.length);fl++){
+          var f2=flag[fl],tip='';
+          if(f2.k==='a')tip='回去读精讲，不是刷题';
+          else if(f2.k==='b')tip='做对比表，把相近概念并排看';
+          else if(f2.k==='c')tip='慢读题，圈反义词';
+          else tip='先扩覆盖面';
+          h+='<div class="tiny" style="color:#7a4708;margin-top:2px">· <b>'+esc(cateName(f2.c))+'</b>　'+f2.n+' 道都是「'+({a:'不会',b:'记混',c:'看错题',d:'蒙的'}[f2.k])+'」→ '+tip+'</div>';
+        }
+        h+='</div>';
+      }
+      h+='</div>';
+    }
     if(ws2.tot<Object.keys(S.wrong||{}).length){
       h+='<div class="tiny muted" style="margin-top:6px">还有 '+(Object.keys(S.wrong||{}).length-ws2.tot)+' 道错题没标错因——下次答错时顺手点一下。</div>';
     }
