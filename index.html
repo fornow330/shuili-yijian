@@ -1738,7 +1738,8 @@ function vHome(){
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
   h+='<div class="grid2"><button class="btn ghost" data-mode="mix">刷 10 道题</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
   h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/dash">📊 数据看板（欠账 / 薄弱章 / 记忆分布）</button>';
-  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/week">🗓 本周账本（救回多少 / 下周三件事）</button></div>';
+  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/week">🗓 本周账本（救回多少 / 下周三件事）</button>';
+  h+='<button class="btn line" style="width:100%;margin-top:9px" data-go="#/predict">🎯 按现在的状态，能过吗（估分）</button></div>';
   var tp=topCate();
   if(tp.n>0){
     h+='<div class="card" style="padding:13px 14px;background:#fff8ed;border:1px dashed #f8c98a;margin-top:12px"><div class="sm" style="color:#8a4b09">错得最多的是 <b>'+esc(cateName(tp.k))+'</b>（'+tp.n+' 题），回去补一下对应精讲。</div><button class="btn ghost" style="width:100%;margin-top:9px" data-cate="'+tp.k+'">去练这一章</button></div>';
@@ -2254,6 +2255,7 @@ function render(){
   else if(v==='sprint')html=vSprint();
   else if(v==='dash')html=vDash();
   else if(v==='week')html=vWeek();
+  else if(v==='predict')html=vPredict();
   else if(v==='data')html=vData();
   else if(v==='wrong')html=vWrong();
   else if(v==='game')html=vGame();
@@ -2872,6 +2874,86 @@ function dashStreak(){
   var n=0;
   while(ds.indexOf(addDays(-off-n))>=0)n++;
   return n;
+}
+/* ===== 应试估分（v35） ===== */
+function predAbility(){
+  var lg=(S.examLog||[]).slice(-5);
+  if(!lg.length){var a=acc();return {p:Math.max(0,Math.min(1,a/100)),n:0,src:'全库正确率 '+a+'%'};}
+  var w=0,t=0;
+  for(var i=0;i<lg.length;i++){var wi=i+1,rt=lg[i].mx?(lg[i].sc/lg[i].mx):0;w+=rt*wi;t+=wi;}
+  var p=t?w/t:0;
+  return {p:Math.max(0,Math.min(1,p)),n:lg.length,src:'最近 '+lg.length+' 次模拟卷加权 '+Math.round(p*100)+'%'};
+}
+function caseRate(){
+  var sum=0,done=0;
+  for(var i=0;i<CASES.length;i++){
+    var c=CASES[i],m=caseTotal(c),b=S.caseBest[c.id];
+    if(!m)continue;
+    if(b===undefined||b===null)continue;
+    if(!b&&!(S.caseCk||{})[c.id])continue;
+    sum+=(b/m);done++;
+  }
+  return {r:done?sum/done:0,done:done,n:CASES.length};
+}
+/* 实务 160（客观 40 + 案例 120，合格 96）；法规 130（合格 78）；经济 100（合格 60）；管理 130（合格 78） */
+function vPredict(){
+  var ab=predAbility(),cr=caseRate();
+  var p=ab.p;
+  var obj=40*p;
+  var useCase=cr.done>0;
+  var cRate=useCase?Math.max(cr.r,0.15):p*0.82;
+  var cse=120*cRate;
+  var sl=obj+cse, slLine=96;
+  var fg=130*p, fgLine=78;
+  var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
+  h+='<div class="hd"><h1>按现在的状态，能过吗</h1><span class="v">估算</span></div>';
+
+  h+='<div class="card" style="padding:13px 14px;background:#f7fbfc;border:1px solid #dbeef4"><div class="sm" style="line-height:1.9">';
+  h+='<b>水利实务</b>　估 <b style="font-size:18px;color:'+(sl>=slLine?'#0f766e':'#be123c')+'">'+Math.round(sl)+'</b> / 160　合格线 96　'+(sl>=slLine?('多 <b>'+Math.round(sl-slLine)+'</b> 分'):('差 <b style="color:#be123c">'+Math.round(slLine-sl)+'</b> 分'))+'<br>';
+  h+='<span class="tiny muted">客观 '+Math.round(obj)+'（40×'+Math.round(p*100)+'%）＋ 案例 '+Math.round(cse)+'（120×'+Math.round(cRate*100)+'%）</span><br>';
+  h+='<b>水利法规</b>　估 <b style="font-size:18px;color:'+(fg>=fgLine?'#0f766e':'#be123c')+'">'+Math.round(fg)+'</b> / 130　合格线 78　'+(fg>=fgLine?('多 <b>'+Math.round(fg-fgLine)+'</b> 分'):('差 <b style="color:#be123c">'+Math.round(fgLine-fg)+'</b> 分'))+'<br>';
+  h+='<span class="tiny muted">数据来源：'+esc(ab.src)+'；案例按'+(useCase?('已动笔 '+cr.done+'/'+cr.n+' 道的得分率'):'客观能力打 82 折（没动笔过，只能推')+'。</span>';
+  h+='</div></div>';
+
+  // 可信度
+  var conf,ccol;
+  if(ab.n>=3&&cr.done>=3){conf='较高';ccol='#0f766e';}
+  else if(ab.n>=1||cr.done>=1){conf='偏低';ccol='#b45309';}
+  else{conf='很低（还没有模考记录）';ccol='#be123c';}
+  h+='<div class="card"><b style="font-size:15px">这个数可信吗</b><div class="sm" style="margin-top:7px;line-height:1.85">';
+  h+='可信度 <b style="color:'+ccol+'">'+conf+'</b>。<br>';
+  var miss=[];
+  if(ab.n<3)miss.push('模拟卷只做了 '+ab.n+' 次（建议 ≥3 次，且要按考试时长做完）');
+  if(cr.done<3)miss.push('案例只动笔过 '+cr.done+' 道（案例占实务 120 分，是最大不确定项）');
+  if(miss.length){h+='<span class="tiny muted">'+miss.join('；')+'。</span>';}
+  else{h+='<span class="tiny muted">模考和案例都有足够样本，这个估算可以当参考线。</span>';}
+  h+='</div></div>';
+
+  // 过线需要什么
+  var needP=[];
+  for(var i2=0;i2<=6;i2++){var cp=i2/10,cp2=(96-120*cp)/40;if(cp2>0&&cp2<=1)needP.push([cp,cp2]);}
+  h+='<div class="card"><b style="font-size:15px">实务要过 96 分，这两块得配合</b><div class="tiny muted" style="margin:5px 0 9px">客观 40 分 + 案例 120 分。案例拿得越多，客观压力越小。</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="color:#8a9aa8"><td style="padding:5px 4px;border-bottom:1px solid #e8eef2">案例得分率</td><td style="padding:5px 4px;border-bottom:1px solid #e8eef2">客观至少要</td><td style="padding:5px 4px;border-bottom:1px solid #e8eef2">实务总分</td></tr>';
+  for(var i3=needP.length-1;i3>=0;i3--){
+    var c3=needP[i3][0],p3=needP[i3][1];
+    var hi=(Math.abs(c3-cRate)<0.11);
+    h+='<tr'+(hi?' style="background:#f2fbfa"':'')+'><td style="padding:5px 4px;border-bottom:1px solid #f2f6f8">'+Math.round(c3*100)+'%'+(hi?' ←你在这':'')+'</td><td style="padding:5px 4px;border-bottom:1px solid #f2f6f8">'+Math.round(p3*100)+'%</td><td style="padding:5px 4px;border-bottom:1px solid #f2f6f8">96</td></tr>';
+  }
+  h+='</table></div><div class="tiny muted" style="margin-top:8px">案例是主观题，阅卷看关键词。写得出来比想得明白更值钱——这也是为什么必须先动笔。</div></div>';
+
+  // 短板
+  var wb=wrongByCate(),arr=[];
+  for(var k in wb)arr.push([k,wb[k]]);
+  arr.sort(function(x,y){return y[1]-x[1];});
+  h+='<div class="card"><b style="font-size:15px">扣分最可能出在这</b><div class="tiny muted" style="margin:5px 0 9px">按未清错题数排，前 5 章。</div>';
+  if(!arr.length){h+='<div class="tiny muted">没有未清错题，失分点不在这。</div>';}
+  for(var j=0;j<Math.min(5,arr.length);j++){
+    h+='<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eef3f6"><span style="width:18px;font-size:11px;color:#8a9aa8;font-weight:700">'+(j+1)+'</span><span style="flex:1;font-size:13px">'+esc(cateName(arr[j][0]))+'</span><span style="font-size:12.5px;font-weight:700;color:#be123c">'+arr[j][1]+' 道</span><button class="chip" style="margin-left:6px" data-cate="'+arr[j][0]+'">练</button></div>';
+  }
+  h+='</div>';
+
+  h+='<div class="grid2"><button class="btn ghost" data-go="#/exam">做一套模拟卷</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
+  h+='<div class="tiny muted" style="margin-top:10px;line-height:1.8">这是一条粗糙的参考线，不是承诺。它假设你的客观题水平和模考时一致、案例得分率能延续——考场状态、时间分配、案例题干理解都可能让实际分偏离。</div>';
+  return h;
 }
 /* ===== 周报 ===== */
 function wkStartOf(dstr){
