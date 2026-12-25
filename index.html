@@ -100,6 +100,7 @@ h1,h2,h3,h4{margin:0}
 .chip{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:5px 12px;margin:0 8px 8px 0;cursor:pointer;background:#fff}
 .chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .chips{display:flex;flex-wrap:wrap;gap:0}
+.navchips .chip{background:#f5f8fa;border-color:#e2eaf0;color:#3d5a6c;font-weight:600}
 .back{font-size:13px;color:var(--pri);margin-bottom:10px;display:inline-block;cursor:pointer}
 .note{font-size:12px;color:#8a9aa8;line-height:1.7;margin-top:14px}
 .streak{display:flex;align-items:center;gap:8px;font-size:13px}
@@ -1830,17 +1831,13 @@ function vHome(){
   if(drn>=3){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#be123c" data-mode="drill">今日攻坚 '+drn+' 题（到期 + 最难的混编）</button>';}
   else if(dnow>0){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+Math.min(10,dnow)+' 题（到期的错题）</button>';}
   var _dl=daysLeft();
-  h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#0e7490" data-go="#/sprint">考前 30 天冲刺'+( _dl>0&&_dl<=30?'（D-'+_dl+'）':'')+'</button>';
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
   h+='<div class="grid2"><button class="btn ghost" data-mode="mix">刷 10 道题</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
-  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/dash">📊 数据看板（欠账 / 薄弱章 / 记忆分布）</button>';
-  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/week">🗓 本周账本（救回多少 / 下周三件事）</button>';
-  h+='<button class="btn line" style="width:100%;margin-top:9px" data-go="#/predict">🎯 按现在的状态，能过吗（估分）</button></div>';
+  h+='<div class="chips navchips" style="margin-top:11px"><button class="chip" data-go="#/dash">📊 看板</button><button class="chip" data-go="#/week">🗓 本周账本</button><button class="chip" data-go="#/predict">🎯 估分</button><button class="chip" data-go="#/report">📄 本周报告</button>'+( _dl>0&&_dl<=30?'<button class="chip" data-go="#/sprint" style="border-color:#0e7490;color:#0e7490">⏳ 冲刺 D-'+_dl+'</button>':'')+'</div></div>';
   var tp=topCate();
   if(tp.n>0){
     h+='<div class="card" style="padding:13px 14px;background:#fff8ed;border:1px dashed #f8c98a;margin-top:12px"><div class="sm" style="color:#8a4b09">错得最多的是 <b>'+esc(cateName(tp.k))+'</b>（'+tp.n+' 题），回去补一下对应精讲。</div><button class="btn ghost" style="width:100%;margin-top:9px" data-cate="'+tp.k+'">去练这一章</button></div>';
   }
-  h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">本周学习报告</b><div class="tiny muted">正确率、错题集中章、精讲进度</div></div><button class="btn ghost" data-go="#/report">查看</button></div></div>';
   h+='<div class="note">教材每年 5 月前后更新，本系统按现行版编排，新教材到手后只补变动部分即可。<br>所有数字请与现行规范条文核对，本系统用于抓高频与练手感，不替代教材。</div>';
   return h;
 }
@@ -3182,45 +3179,54 @@ function vDash(){
   for(var k2 in (S.srs||{})){var dd=ddiff(S.srs[k2].due,t);
     if(dd<=0)srs.due++;else if(dd<=3)srs.d3++;else if(dd<=7)srs.d7++;else srs.far++;}
   var st=(S.stats.days||[]).length,stk=dashStreak();
+  var arr=[];for(var c3 in byCate)arr.push([c3,byCate[c3]]);
+  arr.sort(function(x,y){return y[1]-x[1];});
+  var wsub='',wmax=-1;for(var w2 in bySub)if(bySub[w2]>wmax){wmax=bySub[w2];wsub=w2;}
+  var dg;
+  if(!tot&&!S.stats.ans)dg='还是空白。先去刷 10 道题，看板才有意义。';
+  else if(tot===0)dg='错题全部清完了（'+S.stats.ans+' 题、正确率 '+acc()+'%）。该往前走：练案例、做真题。';
+  else if(srs.due>25)dg='今天有 '+srs.due+' 道到期，积压太多。别想一次清完，先清 10 道。';
+  else if(arr.length&&arr[0][1]>=8)dg='「'+cateName(arr[0][0])+'」压了 '+arr[0][1]+' 道错题，是最大的窟窿。这一章不补，刷多少新题都在漏。';
+  else if(wsub)dg='四科里「'+subName(wsub)+'」欠账最多（'+wmax+' 道）。今年主攻实务和法规，其余先放着。';
+  else dg='数据看不出明显短板，保持节奏即可。';
+
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
   h+='<div class="hd"><h1>数据看板</h1><span class="v">全周期</span></div>';
-  h+='<div class="grid2"><div class="stat"><div class="n">'+S.stats.ans+'</div><div class="t">累计答题</div></div><div class="stat"><div class="n">'+acc()+'%</div><div class="t">总正确率</div></div></div>';
+  h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9"><b>一句诊断</b>　'+esc(dg)+'</div></div>';
+  h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+S.stats.ans+'</div><div class="t">累计答题</div></div><div class="stat"><div class="n">'+acc()+'%</div><div class="t">总正确率</div></div></div>';
   h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+st+'</div><div class="t">学习天数</div></div><div class="stat"><div class="n" style="color:'+(stk>=3?'#0f766e':'#b45309')+'">'+stk+'</div><div class="t">连续天数</div></div></div>';
 
-  // 四科未清错题
-  h+='<div class="card"><b style="font-size:15px">四科未清考点</b><div class="tiny muted" style="margin:5px 0 11px">按题干归并后的考点数。条越长，这科欠账越多。</div>';
+  /* 卡A 欠账地图：四科 + 最重的章 */
+  h+='<div class="card"><b style="font-size:15px">欠账地图</b><div class="tiny muted" style="margin:5px 0 10px">按题干归并后的考点数。条越长欠账越多，下面是压得最重的章，点「练」直接开卷。</div>';
   var mx=1;for(var a in bySub)if(bySub[a]>mx)mx=bySub[a];
   for(var i=0;i<SUBJ.length;i++){
     var sk=SUBJ[i].k,n=bySub[sk]||0,pct=Math.round(n/mx*100);
     var col=n===0?'#0f766e':(n>=20?'#be123c':'#b45309');
-    h+='<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+esc(SUBJ[i].n)+'</span><span style="color:'+col+';font-weight:700">'+n+' 题</span></div>';
-    h+='<div class="bar" style="height:7px"><i style="width:'+Math.max(n?4:0,pct)+'%;background:'+col+'"></i></div></div>';
+    h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+esc(SUBJ[i].n)+'</span><span style="color:'+col+';font-weight:700">'+n+'</span></div><div class="bar" style="height:7px"><i style="width:'+Math.max(n?4:0,pct)+'%;background:'+col+'"></i></div></div>';
   }
-  h+='</div>';
-
-  // 章节薄弱榜
-  var arr=[];for(var c3 in byCate)arr.push([c3,byCate[c3]]);
-  arr.sort(function(x,y){return y[1]-x[1];});
-  h+='<div class="card"><b style="font-size:15px">最该补的章节</b><div class="tiny muted" style="margin:5px 0 10px">按未清错题数排序，点一下直接练这一章。</div>';
-  if(!arr.length){h+='<div class="tiny muted">还没有错题记录。先刷几题，这里才有东西可看。</div>';}
-  for(var j=0;j<Math.min(10,arr.length);j++){
-    var cc=arr[j][0],nn=arr[j][1];
-    h+='<div style="display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid #eef3f6">';
-    h+='<span style="width:20px;font-size:11px;color:#8a9aa8;font-weight:700">'+(j+1)+'</span>';
-    h+='<span style="flex:1;font-size:13px">'+esc(cateName(cc))+'<span class="tiny muted">　'+esc(subName(subOfCate(cc)))+'</span></span>';
-    h+='<span style="font-size:12.5px;font-weight:700;color:#be123c">'+nn+'</span>';
-    h+='<button class="chip" style="margin-left:6px" data-cate="'+cc+'">练</button>';
+  if(!arr.length){h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;padding-top:9px">还没有错题记录。先刷几题，这里才有东西可看。</div>';}
+  else{
+    h+='<div style="border-top:1px solid #eef3f6;margin-top:3px;padding-top:7px">';
+    for(var j=0;j<Math.min(5,arr.length);j++){
+      var cc=arr[j][0],nn=arr[j][1];
+      h+='<div style="display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #f4f8fa">';
+      h+='<span style="width:18px;font-size:11px;color:#8a9aa8;font-weight:700">'+(j+1)+'</span>';
+      h+='<span style="flex:1;font-size:13px">'+esc(cateName(cc))+'<span class="tiny muted">　'+esc(subName(subOfCate(cc)))+'</span></span>';
+      h+='<span style="font-size:12.5px;font-weight:700;color:#be123c">'+nn+'</span>';
+      h+='<button class="chip" style="margin-left:6px" data-cate="'+cc+'">练</button></div>';
+    }
+    if(arr.length>5)h+='<div class="tiny muted" style="margin-top:7px">另有 '+(arr.length-5)+' 章只有零星错题，去「错题本」按章清卷看全量。</div>';
     h+='</div>';
   }
   h+='</div>';
 
-  // 错因分布
+  /* 卡B 错在哪一步 */
   var ws2=whyStat();
   if(ws2.tot){
     var wrows=[['a','不会','知识点没掌握','#be123c','回精讲，把这一节的规则从头读一遍'],['b','记混','概念搅在一起','#b45309','做对比表：把相近的几个概念列成一行一列对照'],['c','看错题','会做但审题出错','#0e7490','放慢读题，圈出"不正确的是""错误的是"这类反向词'],['d','蒙的','靠猜','#8a9aa8','覆盖面不够，先把这章的题库过一遍']];
     var wmx2=1;for(var wi2=0;wi2<4;wi2++)if(ws2[wrows[wi2][0]]>wmx2)wmx2=ws2[wrows[wi2][0]];
     var wtop=wrows[0];for(var wi3=1;wi3<4;wi3++)if(ws2[wrows[wi3][0]]>ws2[wtop[0]])wtop=wrows[wi3];
-    h+='<div class="card"><b style="font-size:15px">错在哪一步</b><div class="tiny muted" style="margin:5px 0 10px">已标记错因的 '+ws2.tot+' 道错题。四种原因的补法完全不同。</div>';
+    h+='<div class="card"><b style="font-size:15px">错在哪一步</b><div class="tiny muted" style="margin:5px 0 10px">已标记错因的 '+ws2.tot+' 道。四种原因的补法完全不同。</div>';
     for(var wi4=0;wi4<4;wi4++){
       var wr=wrows[wi4],wv=ws2[wr[0]];
       var wcnt=0;
@@ -3229,17 +3235,17 @@ function vDash(){
       h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(wv/wmx2*100)+'%;background:'+wr[3]+'"></i></div></div>';
     }
     h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;margin-top:9px;padding-top:9px;line-height:1.85">最多的是「<b>'+wtop[1]+'</b>」（'+ws2[wtop[0]]+' 道）：'+wtop[4]+'。</div>';
-    // 错因 × 章节
     var wbc=whyByCate(),warr=[];
     for(var wc in wbc)warr.push([wc,wbc[wc]]);
     if(warr.length>1){
       warr.sort(function(x,y){return y[1].tot-x[1].tot;});
       var wshow=warr.slice(0,8);
-      h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">哪一章错在哪一步</div><div class="tiny muted" style="margin-bottom:7px">同一章如果集中在一类，补法就很明确。</div>';
+      h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">哪一章错在哪一步</div><div class="tiny muted" style="margin-bottom:7px">同一章集中在一类，补法就很明确。</div>';
       h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:#8a9aa8"><td style="padding:4px 3px;border-bottom:1px solid #e8eef2">章节</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">不会</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">记混</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">看错</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2;text-align:center">蒙</td><td style="padding:4px 3px;border-bottom:1px solid #e8eef2">主要问题</td></tr>';
+      var kk=['a','b','c','d'],kn=['不会','记混','看错','蒙'];
       for(var wr2=0;wr2<wshow.length;wr2++){
         var ck2=wshow[wr2][0],cv=wshow[wr2][1];
-        var kk=['a','b','c','d'],kn=['不会','记混','看错','蒙'],mxx=0,mk2='';
+        var mxx=0,mk2='';
         for(var z2=0;z2<4;z2++)if(cv[kk[z2]]>mxx){mxx=cv[kk[z2]];mk2=kk[z2];}
         var weak=(mxx>=3&&mxx/cv.tot>=0.6);
         h+='<tr><td style="padding:4px 3px;border-bottom:1px solid #f4f8fa">'+esc(cateName(ck2))+'</td>';
@@ -3250,7 +3256,6 @@ function vDash(){
         h+='<td style="padding:4px 3px;border-bottom:1px solid #f4f8fa;'+(weak?'color:#b45309;font-weight:700':'color:#8a9aa8')+'">'+esc(kn[kk.indexOf(mk2)])+(weak?'（集中）':'')+'</td></tr>';
       }
       h+='</table></div>';
-      // 结论
       var flag=[];
       for(var wr3=0;wr3<warr.length;wr3++){
         var cv3=warr[wr3][1],bs=0,bk='';
@@ -3277,20 +3282,8 @@ function vDash(){
     h+='</div>';
   }
 
-  // SRS 分布
-  h+='<div class="card"><b style="font-size:15px">记忆调度分布</b><div class="tiny muted" style="margin:5px 0 10px">间隔按稳定度自适应（1 天起，答对拉长、答错回落），稳定度到 30 天且连对 3 次毕业；同一考点每天只计一次。</div>';
-  var rows=[['今天到期',srs.due,'#be123c'],['1–3 天',srs.d3,'#0e7490'],['4–7 天',srs.d7,'#0e7490'],['7 天以上',srs.far,'#8a9aa8']];
-  var sm=1;for(var r=0;r<rows.length;r++)if(rows[r][1]>sm)sm=rows[r][1];
-  for(var r2=0;r2<rows.length;r2++){
-    h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+rows[r2][0]+'</span><span style="font-weight:700;color:'+rows[r2][2]+'">'+rows[r2][1]+'</span></div>';
-    h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(rows[r2][1]/sm*100)+'%;background:'+rows[r2][2]+'"></i></div></div>';
-  }
-  var drn2=drillPool().length;
-  if(drn2>=3){h+='<button class="btn" style="width:100%;margin-top:6px;background:#be123c" data-mode="drill">今日攻坚 '+drn2+' 题（到期 + 最难的混编）</button>';}
-  h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button></div>';
-
-  // 稳定度分布 + 硬骨头
-  var sd=[['<3 天（随时会忘）',0,'#be123c'],['3–10 天（正在长）',0,'#b45309'],['10–30 天（快掌握）',0,'#0e7490'],['≥30 天（已牢）',0,'#0f766e']];
+  /* 卡C 记得多牢：到期 + 稳定度 + 硬骨头 */
+  var sd=[['&lt;3 天（随时会忘）',0,'#be123c'],['3–10 天（正在长）',0,'#b45309'],['10–30 天（快掌握）',0,'#0e7490'],['≥30 天（已牢）',0,'#0f766e']];
   var hard=[];
   for(var k3 in (S.srs||{})){
     var r3=S.srs[k3]||{},sv=(+r3.S||1),dv=(+r3.D||5);
@@ -3298,7 +3291,7 @@ function vDash(){
     var q3=BANK[parseInt(k3,10)];
     if(q3&&!S.done[parseInt(k3,10)])hard.push({i:parseInt(k3,10),D:dv,S:sv,q:q3});
   }
-  h+='<div class="card"><b style="font-size:15px">记得有多牢</b><div class="tiny muted" style="margin:5px 0 10px">按每个考点的稳定度分档。左边堆得越多，说明你记的东西还撑不住一个月。</div>';
+  h+='<div class="card"><b style="font-size:15px">记得多牢</b><div class="tiny muted" style="margin:5px 0 10px">稳定度分档：稳定度到 30 天且连对 3 次毕业。今天到期 <b style="color:#be123c">'+srs.due+'</b> 个，1–7 天内 '+ (srs.d3+srs.d7) +' 个，更久 '+srs.far+' 个。</div>';
   var sm2=1;for(var r4=0;r4<4;r4++)if(sd[r4][1]>sm2)sm2=sd[r4][1];
   for(var r5=0;r5<4;r5++){
     h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+sd[r5][0]+'</span><span style="font-weight:700;color:'+sd[r5][2]+'">'+sd[r5][1]+'</span></div>';
@@ -3306,7 +3299,7 @@ function vDash(){
   }
   hard.sort(function(x,y){return y.D-x.D||x.S-y.S;});
   if(hard.length){
-    h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">最硬的 '+Math.min(6,hard.length)+' 个考点</div><div class="tiny muted" style="margin-bottom:7px">难度高、稳定度低，是你现在最该盯的。点一行直接单练。</div>';
+    h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">最硬的 '+Math.min(6,hard.length)+' 个考点</div><div class="tiny muted" style="margin-bottom:7px">难度高、稳定度低，现在最该盯。点一行直接单练。</div>';
     for(var hx=0;hx<Math.min(6,hard.length);hx++){
       var o3=hard[hx];
       h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f4f8fa;cursor:pointer" data-oneq="'+o3.i+'">';
@@ -3318,37 +3311,28 @@ function vDash(){
   }else{
     h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px">没有待清的硬骨头。此刻的短板在案例和真题，不在记忆。</div>';
   }
-  h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-go="#/data">进度备份（导出 / 导入）</button></div>';
+  var drn2=drillPool().length;
+  if(drn2>=3){h+='<button class="btn" style="width:100%;margin-top:10px;background:#be123c" data-mode="drill">今日攻坚 '+drn2+' 题（到期 + 最难的混编）</button>';}
+  h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button></div>';
 
-  // 冲刺 / 案例 / 模考
+  /* 卡D 考试准备度：冲刺 + 案例 + 模考 */
   var spn=0;for(var p2 in (S.sp||{}))if(S.sp[p2])spn++;
   var cdone=Object.keys(S.caseBest||{}).length,ctot=0,cgot=0;
   for(var ci=0;ci<CASES.length;ci++){var cse=CASES[ci];ctot+=caseTotal(cse);cgot+=(S.caseBest[cse.id]||0);}
   var crate=ctot?Math.round(cgot/ctot*100):0;
-  h+='<div class="grid2" style="margin-top:12px"><div class="stat"><div class="n">'+spn+'/30</div><div class="t">冲刺日完成</div></div><div class="stat"><div class="n">'+cdone+'/'+CASES.length+'</div><div class="t">案例已动笔</div></div></div>';
-  h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><b>案例得分率</b><span style="color:'+(crate>=60?'#0f766e':'#b45309')+';font-weight:700">'+crate+'%</span></div><div class="bar" style="height:8px"><i style="width:'+crate+'%"></i></div><div class="tiny muted" style="margin-top:6px">按已记录的最好成绩算，共 '+cgot+'/'+ctot+' 分。案例占实务 120 分，是过线关键。</div></div>';
-
-  var lg=(S.examLog||[]).slice(-8);
-  h+='<div class="card"><b style="font-size:15px">模拟考轨迹</b><div class="tiny muted" style="margin:5px 0 10px">最近 8 次，看趋势不要看单次。</div>';
+  h+='<div class="card"><b style="font-size:15px">考试准备度</b><div class="grid2" style="margin:9px 0 10px"><div class="stat"><div class="n">'+spn+'/30</div><div class="t">冲刺日完成</div></div><div class="stat"><div class="n">'+cdone+'/'+CASES.length+'</div><div class="t">案例已动笔</div></div></div>';
+  h+='<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>案例得分率</span><span style="color:'+(crate>=60?'#0f766e':'#b45309')+';font-weight:700">'+crate+'%</span></div><div class="bar" style="height:7px"><i style="width:'+crate+'%"></i></div><div class="tiny muted" style="margin-top:5px">按已记录的最好成绩算，共 '+cgot+'/'+ctot+' 分。案例占实务 120 分，是过线关键。</div>';
+  var lg=(S.examLog||[]).slice(-5);
+  h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:9px"><div style="font-size:13px;font-weight:700;margin-bottom:5px">模拟考轨迹</div>';
   if(!lg.length){h+='<div class="tiny muted">还没做过模拟卷。</div>';}
   for(var e2=0;e2<lg.length;e2++){
     var it=lg[e2],rate=it.mx?Math.round(it.sc/it.mx*100):0;
-    h+='<div style="display:flex;align-items:center;gap:9px;padding:5px 0"><span style="font-size:11px;color:#8a9aa8;width:74px">'+esc((it.d||'').slice(5))+'</span>';
+    h+='<div style="display:flex;align-items:center;gap:9px;padding:4px 0"><span style="font-size:11px;color:#8a9aa8;width:74px">'+esc((it.d||'').slice(5))+'</span>';
     h+='<div class="bar" style="flex:1;height:6px"><i style="width:'+rate+'%;background:'+(rate>=70?'#0f766e':'#b45309')+'"></i></div>';
     h+='<span style="font-size:12px;font-weight:700;width:52px;text-align:right">'+it.sc+'/'+it.mx+'</span></div>';
   }
   h+='</div>';
-
-  // 诊断
-  var wsub='',wmax=-1;for(var w2 in bySub)if(bySub[w2]>wmax){wmax=bySub[w2];wsub=w2;}
-  var dg;
-  if(!tot&&!S.stats.ans)dg='还是空白。先去刷 10 道题，看板才有意义——数据不会替你做决定，但能告诉你劲往哪使。';
-  else if(tot===0)dg='错题全部清完了（'+S.stats.ans+' 题、正确率 '+acc()+'%）。这时候该往前走：练案例、做真题，而不是重复刷已经会的。';
-  else if(srs.due>25)dg='今天有 '+srs.due+' 道错题到期，积压太多了。别想着一次清完，先清 10 道，剩下的按章清卷慢慢推。';
-  else if(arr.length&&arr[0][1]>=8)dg='「'+cateName(arr[0][0])+'」压了 '+arr[0][1]+' 道错题，是最大的窟窿。这一章不补，做多少新题都在漏。';
-  else if(wsub)dg='四科里「'+subName(wsub)+'」欠账最多（'+wmax+' 道）。按两年计划，今年主攻水利实务和法规，经济和管理的错题可以先放着，别分散。';
-  else dg='数据看不出明显短板，保持节奏即可。';
-  h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9"><b>一句诊断</b><br>'+esc(dg)+'</div></div>';
+  h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-go="#/data">进度备份（导出 / 导入）</button></div>';
   return h;
 }
 
