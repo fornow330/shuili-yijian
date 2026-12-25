@@ -1638,10 +1638,41 @@ function weekNo(){var s=new Date(S.start+'T00:00:00');var n=new Date();n.setHour
 function wkLabel(){var w=weekNo();return w===0?'预备周':'第 '+w+' 周';}
 function punch(){var t=todayStr();if(S.stats.days.indexOf(t)<0){S.stats.days.push(t);save();}}
 
-/* 间隔重复：错→当天复习，答对后按 1/3/7/15/30 天递增，连对 6 次（最后间隔 30 天）毕业；同一考点每天只计一次 */
+/* 间隔重复：简化 FSRS。每题记稳定度 S、难度 D，间隔 = S 天（1~180）；答对 S 乘 ease 并降低 D，答错 S 打回 0.15 倍并升高 D；稳定度≥30 天且连对 3 次毕业；同一考点每天只计一次 */
 var SRS_DAYS=[1,3,7,15,30];
 function addDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
-function ensureSrs(){S.srs=S.srs||{};for(var k in S.wrong){if(!S.srs[k]){S.srs[k]={lv:0,due:todayStr()};}}}
+var FSD={S0:1,D0:5,SMAX:365,IMAX:180,GRAD_S:30,GRAD_LV:3};
+function fsrsEase(D){var e=3.5-0.25*D;return Math.max(1.5,Math.min(3.5,e));}
+function fsrsNext(st,ok){
+  var S=st.S||FSD.S0,D=(st.D===undefined?FSD.D0:st.D),lv=st.lv||0;
+  if(ok){
+    D=Math.max(1,D-0.2);
+    S=Math.min(FSD.SMAX,S*fsrsEase(D));
+    lv++;
+  }else{
+    D=Math.min(10,D+0.8);
+    S=Math.max(1,S*0.15);
+    lv=0;
+  }
+  return {S:S,D:D,lv:lv};
+}
+function fsrsInterval(S){return Math.max(1,Math.min(FSD.IMAX,Math.round(S)));}
+function ensureSrs(){
+  S.srs=S.srs||{};
+  var dirty=0;
+  for(var k in S.wrong){
+    var e=S.srs[k];
+    if(!e){S.srs[k]={S:FSD.S0,D:FSD.D0,lv:0,due:todayStr(),last:''};dirty++;continue;}
+    if(e.S===undefined){
+      var lv0=e.lv||0;
+      e.S=lv0>0?Math.max(1,SRS_DAYS[Math.min(lv0-1,SRS_DAYS.length-1)]||1):FSD.S0;
+      e.D=FSD.D0;
+      dirty++;
+    }
+    if(e.last===undefined){e.last='';dirty++;}
+  }
+  if(dirty)save();
+}
 function dueList(){ensureSrs();var t=todayStr(),r=[];for(var k in S.srs){if(S.srs[k].due<=t){r.push(parseInt(k,10));}}return r;}
 function weekKey(){var w=weekNo();return 'W'+(w<1?1:w);}
 function wkStat(k){S.wk=S.wk||{};return S.wk[k]||{ans:0,right:0,wrong:0,cat:{}};}
@@ -1651,20 +1682,24 @@ function wkAdd(qi,ok){
   o.ans++;if(ok){o.right++;}else{o.wrong++;var c=classify(BANK[qi]);o.cat[c]=(o.cat[c]||0)+1;}
   S.wk[k]=o;
 }
-function markWrong(i){S.wrong[String(i)]={n:((S.wrong[String(i)]||{}).n||0)+1};S.srs=S.srs||{};S.srs[String(i)]={lv:0,due:todayStr(),last:todayStr()};save();}
+function markWrong(i){
+  var k=String(i),e=(S.srs&&S.srs[k])||{S:FSD.S0,D:FSD.D0,lv:0};
+  var nx=fsrsNext(e,false);
+  S.wrong[k]={n:((S.wrong[k]||{}).n||0)+1};
+  S.srs=S.srs||{};
+  S.srs[k]={S:nx.S,D:nx.D,lv:0,due:todayStr(),last:todayStr()};
+  save();
+}
 function markRight(i){
   var k=String(i);
   if(!S.srs||!S.srs[k])return 'new';
   var e=S.srs[k],t=todayStr();
   if(e.last===t)return false;
   if(e.due&&e.due>t)return false;
-  var lv=(e.lv||0)+1;
-  if(lv>SRS_DAYS.length){
-    var gap=SRS_DAYS[SRS_DAYS.length-1];
-    if(gap>=21){delete S.srs[k];delete S.wrong[k];save();return 'grad';}
-    S.srs[k]={lv:SRS_DAYS.length,due:addDays(gap),last:t};save();return 'hold';
-  }
-  S.srs[k]={lv:lv,due:addDays(SRS_DAYS[lv-1]),last:t};save();return 'up';
+  var nx=fsrsNext(e,true);
+  if(nx.S>=FSD.GRAD_S&&nx.lv>=FSD.GRAD_LV){delete S.srs[k];delete S.wrong[k];save();return 'grad';}
+  S.srs[k]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t};
+  save();return 'up';
 }
 function parsePts(s){var m=/（(\d+)分）/.exec(s);return m?parseInt(m[1],10):1;}
 function caseTotal(c){var t=0;for(var i=0;i<c.score.length;i++){t+=parsePts(c.score[i]);}return t;}
@@ -2015,17 +2050,17 @@ function vWrong(){
   for(var x=0;x<ks.length;x++){h+='<span class="chip" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
   h+='</div></div>';
   if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:10px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
-  h+='<div class="card" style="margin-bottom:12px"><div class="sm" style="margin-bottom:6px"><b>按章节清卷</b></div><div class="tiny muted" style="margin-bottom:9px">把这章的错题串成一张卷，最多 15 题。答对按 1/3/7/15/30 天推进，连对 6 次才毕业——不是答一次就清掉，这是故意的。</div><div class="chips">';
+  h+='<div class="card" style="margin-bottom:12px"><div class="sm" style="margin-bottom:6px"><b>按章节清卷</b></div><div class="tiny muted" style="margin-bottom:9px">把这章的错题串成一张卷，最多 15 题。间隔按每道题自己的遗忘速度算（稳定度到 30 天、且连对 3 次才算掌握）——不是答一次就清掉，这是故意的。</div><div class="chips">';
   var cks=Object.keys(catCnt);cks.sort(function(a,b){return catCnt[b]-catCnt[a];});
   for(var z=0;z<cks.length;z++){h+='<span class="chip" data-wq="'+cks[z]+'">'+esc(cateName(cks[z]))+' '+catCnt[cks[z]]+' 题</span>';}
   h+='</div></div>';
-  h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不会推进进度——这是防自欺的，别绕。</div></div>';
+  h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不推进进度——防自欺的，别绕。<br>“稳定度”是这个考点在你脑子里还能撑几天：答对一次会变长，答错会大幅回落。长到 30 天以上就算拿下了。</div></div>';
   var WCF=window._wcf||'';
   for(var y=0;y<all.length;y++){
     var it=all[y];
     if(WCF&&it.c!==WCF)continue;
     var q=BANK[it.i];
-    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+'</div>';
+    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'　稳定度 '+Math.round(((S.srs[String(it.i)]||{}).S)||1)+' 天 · 难度 '+(((S.srs[String(it.i)]||{}).D)||5).toFixed(1)+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+'</div>';
     h+='<div style="font-size:14px;line-height:1.7">'+esc(q.q)+'</div>';
     h+='<div class="tiny" style="margin-top:6px;color:#0f766e">正确答案：'+esc(ansOf(q))+'</div>';
     h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1;padding:8px" data-oneq="'+it.i+'">重练这题</button><button class="btn ghost" style="flex:1;padding:8px;color:#9b2c2c" data-delg="'+esc(it.g)+'">移出这个考点</button></div></div>';
@@ -2072,7 +2107,7 @@ function vQuiz(){
     if(QZ.wc){
       var lf=countWrongCate(QZ.cate),ld=countDueCate(QZ.cate);
       h2+='<div class="card" style="padding:12px 14px;line-height:1.8"><b>'+esc(cateName(QZ.cate))+'</b>　这卷答对 <b>'+QZ.right+'</b> / '+QZ.list.length+'。<br>';
-      h2+='答对的题已推到下次复习（1 天起，逐次 3 / 7 / 15 / 30 天），到日子自动回到错题本；<b>连对 6 次才真毕业</b>，所以这章队列里还有 '+lf+' 题，其中今天到期 '+ld+' 题。';
+      h2+='答对的题按各自的稳定度推到下次复习（稳定度越高隔得越久），到日子自动回到错题本；<b>稳定度到 30 天、连对 3 次才真毕业</b>，所以这章队列里还有 '+lf+' 个考点，其中今天到期 '+ld+' 个。';
       if(!ld)h2+='<div class="tiny muted" style="margin-top:7px">今天到期的已经清完了。硬刷刚才做过的题没有意义——隔天再来。</div>';
       h2+='</div>';
     }
@@ -2794,7 +2829,7 @@ function vDash(){
   h+='</div>';
 
   // SRS 分布
-  h+='<div class="card"><b style="font-size:15px">记忆调度分布</b><div class="tiny muted" style="margin:5px 0 10px">1→3→7→15→30 天，连对 6 次毕业；同一考点每天只计一次。</div>';
+  h+='<div class="card"><b style="font-size:15px">记忆调度分布</b><div class="tiny muted" style="margin:5px 0 10px">间隔按稳定度自适应（1 天起，答对拉长、答错回落），稳定度到 30 天且连对 3 次毕业；同一考点每天只计一次。</div>';
   var rows=[['今天到期',srs.due,'#be123c'],['1–3 天',srs.d3,'#0e7490'],['4–7 天',srs.d7,'#0e7490'],['7 天以上',srs.far,'#8a9aa8']];
   var sm=1;for(var r=0;r<rows.length;r++)if(rows[r][1]>sm)sm=rows[r][1];
   for(var r2=0;r2<rows.length;r2++){
