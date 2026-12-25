@@ -2017,7 +2017,14 @@ function startQuiz(mode,cate){
     for(var a=pool.length-1;a>0;a--){var b=Math.floor(Math.random()*(a+1));var t=pool[a];pool[a]=pool[b];pool[b]=t;}
     pool=pickN(pool,10);
   }
-  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||'',wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0};
+  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||'',wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0,snap:null};
+  if(QZ.dr){
+    var td0=todayStr();QZ.snap=[];
+    for(var pi=0;pi<pool.length;pi++){
+      var r0=S.srs[String(pool[pi])]||{};
+      QZ.snap.push({i:pool[pi],S:(+r0.S||1),D:(+r0.D||5),due:r0.due||'',wasDue:!!(r0.due&&r0.due<=td0)});
+    }
+  }
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';render();}
 }
 function delWrong(i){
@@ -2138,6 +2145,37 @@ function vQuiz(){
   if(qi===undefined||!BANK[qi]){
     var pct=Math.round(QZ.right/QZ.list.length*100);
     var h2='<div class="card" style="text-align:center;padding:26px 16px"><div class="tiny muted">本组完成</div><div class="big-n" style="margin:8px 0">'+QZ.right+'/'+QZ.list.length+'</div><div class="sm muted">正确率 '+pct+'%　历史最高连对 '+S.stats.best+'</div></div>';
+    if(QZ.dr&&QZ.snap){
+      var healed=[],leak=[],up=0;
+      for(var si2=0;si2<QZ.snap.length;si2++){
+        var sn=QZ.snap[si2],now=S.srs[String(sn.i)]||{},td2=todayStr();
+        var S1=(+now.S||0);
+        if(S1>sn.S*1.05)up++;
+        if(sn.wasDue&&S1>sn.S*1.05)healed.push({i:sn.i,S0:sn.S,S1:S1});
+        if(now.due&&now.due<=td2)leak.push({i:sn.i,D:(+now.D||5)});
+      }
+      var hardLeft=0,g4={};
+      for(var k5 in S.wrong){
+        var i5=parseInt(k5,10);if(isNaN(i5)||i5>=BANK.length)continue;
+        var g5=qKey(BANK[i5].q);if(g4[g5])continue;g4[g5]=1;
+        if((+((S.srs[k5]||{}).D)||5)>=7)hardLeft++;
+      }
+      h2+='<div class="card" style="padding:13px 14px"><b style="font-size:14px">这 20 分钟换来了什么</b><div style="height:8px"></div>';
+      h2+='<div class="sm" style="line-height:1.85">';
+      if(healed.length){
+        h2+='<b style="color:#0f766e">补住了 '+healed.length+' 个快忘的</b>：<br>';
+        for(var hi=0;hi<healed.length;hi++){
+          var qh=BANK[healed[hi].i];
+          h2+='· '+esc((qh.q||'').slice(0,22))+'…　稳定度 '+Math.round(healed[hi].S0)+' → '+Math.round(healed[hi].S1)+' 天<br>';
+        }
+      }else{
+        h2+='这轮没有救回到期的考点（可能都答错了，或者本来就没有到期的）。<br>';
+      }
+      if(leak.length){h2+='<b style="color:#be123c;display:inline-block;margin-top:7px">还有 '+leak.length+' 个仍在漏</b>：答错回炉的，今天到期、得再过一遍。<br>';}
+      else{h2+='<span style="color:#0f766e">这轮没有新的漏洞，全部答对了。</span><br>';}
+      h2+='<span class="tiny muted">全库难度 ≥7 的待清考点还剩 <b>'+hardLeft+'</b> 个；本轮有 '+up+' 题稳定度上升。</span>';
+      h2+='</div></div>';
+    }
     if(QZ.wc){
       var lf=countWrongCate(QZ.cate),ld=countDueCate(QZ.cate);
       h2+='<div class="card" style="padding:12px 14px;line-height:1.8"><b>'+esc(cateName(QZ.cate))+'</b>　这卷答对 <b>'+QZ.right+'</b> / '+QZ.list.length+'。<br>';
@@ -2145,7 +2183,13 @@ function vQuiz(){
       if(!ld)h2+='<div class="tiny muted" style="margin-top:7px">今天到期的已经清完了。硬刷刚才做过的题没有意义——隔天再来。</div>';
       h2+='</div>';
     }
-    h2+='<button class="btn" style="width:100%;margin-bottom:9px" '+(QZ.wc?(countDueCate(QZ.cate)?'data-wq="'+QZ.cate+'"':'disabled'):'data-mode="mix"')+'>'+(QZ.wc?'这一章再来一卷':'再来一组')+'</button><button class="btn line" style="width:100%" data-go="#/quiz" data-reset="1">返回</button>';
+    if(QZ.dr){
+      var drn3=drillPool().length;
+      h2+='<button class="btn" style="width:100%;margin-bottom:9px;background:#be123c" '+(drn3>=3?'data-mode="drill"':'disabled')+'>'+(drn3>=3?'再攻坚一轮（'+drn3+' 题）':'待清的太少了，去练案例')+'</button>';
+      h2+='<button class="btn ghost" style="width:100%;margin-bottom:9px" data-go="#/dash">看板：还剩多少硬骨头</button><button class="btn line" style="width:100%" data-go="#/home">回首页</button>';
+    }else{
+      h2+='<button class="btn" style="width:100%;margin-bottom:9px" '+(QZ.wc?(countDueCate(QZ.cate)?'data-wq="'+QZ.cate+'"':'disabled'):'data-mode="mix"')+'>'+(QZ.wc?'这一章再来一卷':'再来一组')+'</button><button class="btn line" style="width:100%" data-go="#/quiz" data-reset="1">返回</button>';
+    }
     return h2;
   }
   var q=BANK[qi];
