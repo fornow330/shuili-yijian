@@ -2114,6 +2114,18 @@ function startQuiz(mode,cate){
     pool=shuffleArr(dueList().filter(function(x){return x>=0&&x<BANK.length;}));
     pool=pickN(pool,10);
     if(!pool.length){return;}
+  }else if(mode==='why'){
+    var wk1=cate||'a',seenW={};
+    for(var kw in (S.why||{})){
+      if(S.why[kw]!==wk1)continue;
+      if(kw.charAt(0)==='m')continue;
+      var wi5=parseInt(kw,10);
+      if(isNaN(wi5)||wi5<0||wi5>=BANK.length)continue;
+      var gw=qKey(BANK[wi5].q);if(seenW[gw])continue;seenW[gw]=1;
+      pool.push(wi5);
+    }
+    pool=shuffleArr(pool);pool=pickN(pool,10);
+    if(!pool.length)return;
   }else if(mode==='drill'){
     pool=drillPool();
     if(!pool.length){return;}
@@ -2122,7 +2134,7 @@ function startQuiz(mode,cate){
     for(var a=pool.length-1;a>0;a--){var b=Math.floor(Math.random()*(a+1));var t=pool[a];pool[a]=pool[b];pool[b]=t;}
     pool=pickN(pool,10);
   }
-  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:cate||'',wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0,snap:null};
+  QZ={list:pool,i:0,pick:-1,right:0,streak:0,cate:(mode==='why'?'':(cate||'')),wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0,snap:null,wk:mode==='why'?(cate||''):''};
   if(QZ.dr){
     var td0=todayStr();QZ.snap=[];
     for(var pi=0;pi<pool.length;pi++){
@@ -2282,6 +2294,18 @@ function vQuiz(){
       h2+='<span class="tiny muted">全库难度 ≥7 的待清考点还剩 <b>'+hardLeft+'</b> 个；本轮有 '+up+' 题稳定度上升。</span>';
       h2+='</div></div>';
     }
+    if(QZ.wk){
+      var wn2=0,gw2={};
+      for(var kw2 in (S.why||{})){
+        if(S.why[kw2]!==QZ.wk)continue;
+        if(kw2.charAt(0)==='m')continue;
+        var iw=parseInt(kw2,10);if(isNaN(iw)||!BANK[iw])continue;
+        var gw3=qKey(BANK[iw].q);if(gw2[gw3])continue;gw2[gw3]=1;wn2++;
+      }
+      h2+='<div class="card" style="padding:12px 14px;line-height:1.8">这轮专练「<b>'+esc(whyName(QZ.wk))+'</b>」：答对 <b>'+QZ.right+'</b> / '+QZ.list.length+'。<br>';
+      if(wn2)h2+='这类共 <b>'+wn2+'</b> 个考点还在错题本里——答对的只是按遗忘曲线推后，毕业才真正移出。<br>';
+      h2+='<span class="tiny muted">'+(QZ.wk==='b'?'记混要靠对比，不是靠重复。做完这轮，把这几条并排写在一起看一遍。':(QZ.wk==='c'?'看错题不是不会：下次读题先圈出题干里的否定词和限定词。':(QZ.wk==='a'?'不会的题连着做三遍也没用，回精讲把这一节的规则读一遍再来。':'蒙对也是隐患，先把这章覆盖面补上。')))+'</span></div>';
+    }
     if(QZ.wc){
       var lf=countWrongCate(QZ.cate),ld=countDueCate(QZ.cate);
       h2+='<div class="card" style="padding:12px 14px;line-height:1.8"><b>'+esc(cateName(QZ.cate))+'</b>　这卷答对 <b>'+QZ.right+'</b> / '+QZ.list.length+'。<br>';
@@ -2289,7 +2313,10 @@ function vQuiz(){
       if(!ld)h2+='<div class="tiny muted" style="margin-top:7px">今天到期的已经清完了。硬刷刚才做过的题没有意义——隔天再来。</div>';
       h2+='</div>';
     }
-    if(QZ.dr){
+    if(QZ.wk){
+      h2+='<button class="btn" style="width:100%;margin-bottom:9px" data-whyq="'+QZ.wk+'">这类再来一轮</button>';
+      h2+='<button class="btn ghost" style="width:100%;margin-bottom:9px" data-go="#/dash">回看板</button><button class="btn line" style="width:100%" data-go="#/quiz" data-reset="1">返回</button>';
+    }else if(QZ.dr){
       var drn3=drillPool().length;
       h2+='<button class="btn" style="width:100%;margin-bottom:9px;background:#be123c" '+(drn3>=3?'data-mode="drill"':'disabled')+'>'+(drn3>=3?'再攻坚一轮（'+drn3+' 题）':'待清的太少了，去练案例')+'</button>';
       h2+='<button class="btn ghost" style="width:100%;margin-bottom:9px" data-go="#/dash">看板：还剩多少硬骨头</button><button class="btn line" style="width:100%" data-go="#/home">回首页</button>';
@@ -2444,6 +2471,8 @@ document.addEventListener('click',function(e){
   if(exsub){finishExam();return;}
   var exexit=t.closest('[data-exexit]');
   if(exexit){stopMK();MK.on=false;MK.submitted=false;location.hash='#/game';render();return;}
+  var wq=t.closest('[data-whyq]');
+  if(wq){startQuiz('why',wq.getAttribute('data-whyq'));return;}
   var md=t.closest('[data-mode]');
   if(md){startQuiz(md.getAttribute('data-mode'));return;}
   var cf=t.closest('[data-cf]');
@@ -3194,7 +3223,9 @@ function vDash(){
     h+='<div class="card"><b style="font-size:15px">错在哪一步</b><div class="tiny muted" style="margin:5px 0 10px">已标记错因的 '+ws2.tot+' 道错题。四种原因的补法完全不同。</div>';
     for(var wi4=0;wi4<4;wi4++){
       var wr=wrows[wi4],wv=ws2[wr[0]];
-      h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+wr[1]+'<span class="tiny muted">　'+wr[2]+'</span></span><span style="font-weight:700;color:'+wr[3]+'">'+wv+'</span></div>';
+      var wcnt=0;
+      if(wv){var gwc={};for(var kwc in (S.why||{})){if(S.why[kwc]!==wr[0])continue;if(kwc.charAt(0)==='m')continue;var iwc=parseInt(kwc,10);if(isNaN(iwc)||!BANK[iwc])continue;var gwc2=qKey(BANK[iwc].q);if(gwc[gwc2])continue;gwc[gwc2]=1;wcnt++;}}
+      h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:4px"><span>'+wr[1]+'<span class="tiny muted">　'+wr[2]+'</span></span><span style="display:flex;align-items:center;gap:7px"><span style="font-weight:700;color:'+wr[3]+'">'+wv+'</span>'+(wcnt?'<button class="chip" style="font-size:11px;padding:3px 9px" data-whyq="'+wr[0]+'">重练 '+Math.min(10,wcnt)+'</button>':'')+'</span></div>';
       h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(wv/wmx2*100)+'%;background:'+wr[3]+'"></i></div></div>';
     }
     h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;margin-top:9px;padding-top:9px;line-height:1.85">最多的是「<b>'+wtop[1]+'</b>」（'+ws2[wtop[0]]+' 道）：'+wtop[4]+'。</div>';
