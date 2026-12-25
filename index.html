@@ -1637,6 +1637,13 @@ function daysLeft(){var e=new Date(S.exam+'T00:00:00');var n=new Date();n.setHou
 function weekNo(){var s=new Date(S.start+'T00:00:00');var n=new Date();n.setHours(0,0,0,0);var d=Math.floor((n-s)/86400000);if(d<0)return 0;return Math.min(PLAN.length,Math.floor(d/7)+1);}
 function wkLabel(){var w=weekNo();return w===0?'预备周':'第 '+w+' 周';}
 function punch(){var t=todayStr();if(S.stats.days.indexOf(t)<0){S.stats.days.push(t);save();}}
+/* 每日明细：ans 答题数 / right 答对 / heal 救回到期考点 / leak 答错回炉 */
+function lgDay(d){S.lg=S.lg||{};if(!S.lg[d])S.lg[d]={ans:0,right:0,heal:0,leak:0};return S.lg[d];}
+function lgAdd(ans,right){
+  var x=lgDay(todayStr());x.ans+=ans;x.right+=right;
+  var ks=Object.keys(S.lg).sort();
+  if(ks.length>70){for(var i=0;i<ks.length-60;i++)delete S.lg[ks[i]];}
+}
 
 /* 间隔重复：简化 FSRS。每题记稳定度 S、难度 D，间隔 = S 天（1~180）；答对 S 乘 ease 并降低 D，答错 S 打回 0.15 倍并升高 D；稳定度≥30 天且连对 3 次毕业；同一考点每天只计一次 */
 var SRS_DAYS=[1,3,7,15,30];
@@ -1730,7 +1737,8 @@ function vHome(){
   h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#0e7490" data-go="#/sprint">考前 30 天冲刺'+( _dl>0&&_dl<=30?'（D-'+_dl+'）':'')+'</button>';
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
   h+='<div class="grid2"><button class="btn ghost" data-mode="mix">刷 10 道题</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
-  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/dash">📊 数据看板（欠账 / 薄弱章 / 记忆分布）</button></div>';
+  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/dash">📊 数据看板（欠账 / 薄弱章 / 记忆分布）</button>';
+  h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/week">🗓 本周账本（救回多少 / 下周三件事）</button></div>';
   var tp=topCate();
   if(tp.n>0){
     h+='<div class="card" style="padding:13px 14px;background:#fff8ed;border:1px dashed #f8c98a;margin-top:12px"><div class="sm" style="color:#8a4b09">错得最多的是 <b>'+esc(cateName(tp.k))+'</b>（'+tp.n+' 题），回去补一下对应精讲。</div><button class="btn ghost" style="width:100%;margin-top:9px" data-cate="'+tp.k+'">去练这一章</button></div>';
@@ -2160,6 +2168,7 @@ function vQuiz(){
         var g5=qKey(BANK[i5].q);if(g4[g5])continue;g4[g5]=1;
         if((+((S.srs[k5]||{}).D)||5)>=7)hardLeft++;
       }
+      if(!QZ.logged){QZ.logged=1;var _lg=lgDay(todayStr());_lg.heal=(_lg.heal||0)+healed.length;_lg.leak=(_lg.leak||0)+leak.length;save();}
       h2+='<div class="card" style="padding:13px 14px"><b style="font-size:14px">这 20 分钟换来了什么</b><div style="height:8px"></div>';
       h2+='<div class="sm" style="line-height:1.85">';
       if(healed.length){
@@ -2244,6 +2253,7 @@ function render(){
   else if(v==='card')html=vCard();
   else if(v==='sprint')html=vSprint();
   else if(v==='dash')html=vDash();
+  else if(v==='week')html=vWeek();
   else if(v==='data')html=vData();
   else if(v==='wrong')html=vWrong();
   else if(v==='game')html=vGame();
@@ -2353,10 +2363,10 @@ document.addEventListener('click',function(e){
     var idx=parseInt(pk.getAttribute('data-pick'),10);
     QZ.pick=idx;
     var qi=QZ.list[QZ.i],q=BANK[qi];
-    S.stats.ans++;
     var qa=q.a;
     var okA=(Object.prototype.toString.call(qa)==='[object Array]')?((qa.length===1&&idx===qa[0])):(idx===qa);
     wkAdd(qi,okA);
+    S.stats.ans++;lgAdd(1,okA?1:0);
     if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi);}
     else{QZ.streak=0;markWrong(qi);}
     punch();save();render();return;
@@ -2863,6 +2873,73 @@ function dashStreak(){
   while(ds.indexOf(addDays(-off-n))>=0)n++;
   return n;
 }
+/* ===== 周报 ===== */
+function wkStartOf(dstr){
+  var d=new Date(dstr+'T00:00:00'),w=d.getDay(),off=(w===0?6:w-1);
+  d.setDate(d.getDate()-off);
+  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
+function wkSum(start){
+  var o={ans:0,right:0,heal:0,leak:0,days:0,list:[]};
+  for(var j=0;j<7;j++){
+    var raw=start, dt=new Date(raw+'T00:00:00');dt.setDate(dt.getDate()+j);
+    var ds2=dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2);
+    var x=(S.lg||{})[ds2]||{ans:0,right:0,heal:0,leak:0};
+    o.list.push({d:ds2,ans:x.ans||0,right:x.right||0,heal:x.heal||0,leak:x.leak||0});
+    o.ans+=x.ans||0;o.right+=x.right||0;o.heal+=x.heal||0;o.leak+=x.leak||0;
+    if((x.ans||0)>0)o.days++;
+  }
+  return o;
+}
+function vWeek(){
+  var td=todayStr(),ws=wkStartOf(td),cur=wkSum(ws);
+  var prevS=new Date(ws+'T00:00:00');prevS.setDate(prevS.getDate()-7);
+  var pv=wkSum(prevS.getFullYear()+'-'+('0'+(prevS.getMonth()+1)).slice(-2)+'-'+('0'+prevS.getDate()).slice(-2));
+  var accw=cur.ans?Math.round(cur.right/cur.ans*100):0;
+  var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
+  h+='<div class="hd"><h1>本周账本</h1><span class="v">'+esc(ws.slice(5))+' 起</span></div>';
+  h+='<div class="card" style="padding:13px 14px;background:#f7fbfc;border:1px solid #dbeef4"><div class="sm" style="line-height:1.9">本周你答了 <b>'+cur.ans+'</b> 道题、对了 <b>'+cur.right+'</b> 道（'+accw+'%），学了 <b>'+cur.days+'/7</b> 天。<br>';
+  h+='救回快忘的考点 <b style="color:#0f766e">'+cur.heal+'</b> 个，答错回炉 <b style="color:#be123c">'+cur.leak+'</b> 个。';
+  if(pv.ans){h+='<br><span class="tiny muted">上周同口径：'+pv.ans+' 题 / '+(pv.ans?Math.round(pv.right/pv.ans*100):0)+'% / 救回 '+pv.heal+'。</span>';}
+  h+='</div></div>';
+
+  h+='<div class="card"><b style="font-size:15px">这七天</b><div class="tiny muted" style="margin:5px 0 10px">柱高＝当天答题数，绿点＝当天有练。</div>';
+  var mx=1;for(var i2=0;i2<7;i2++)if(cur.list[i2].ans>mx)mx=cur.list[i2].ans;
+  h+='<div style="display:flex;align-items:flex-end;gap:6px;height:92px;margin-top:6px">';
+  var WD=['一','二','三','四','五','六','日'];
+  for(var i3=0;i3<7;i3++){
+    var it=cur.list[i3],hh=Math.round(it.ans/mx*68);
+    var fut=it.d>td;
+    var col=fut?'#e8eef2':(it.ans?'#0e7490':'#dbe6ec');
+    h+='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">';
+    h+='<div class="tiny" style="font-size:10px;color:#8a9aa8;margin-bottom:2px">'+(it.ans||'')+'</div>';
+    h+='<div style="width:100%;height:'+Math.max(it.ans?6:3,hh)+'px;background:'+col+';border-radius:3px 3px 0 0"></div>';
+    h+='<div class="tiny" style="font-size:10px;color:'+(it.d===td?'#be123c':'#8a9aa8')+';margin-top:4px">'+WD[i3]+'</div></div>';
+  }
+  h+='</div></div>';
+
+  // 下周三件事
+  var dn=dueList().length,hl=0,g={};
+  for(var k in S.wrong){
+    var ii=parseInt(k,10);if(isNaN(ii)||ii>=BANK.length)continue;
+    var gk=qKey(BANK[ii].q);if(g[gk])continue;g[gk]=1;
+    if((+((S.srs[k]||{}).D)||5)>=7)hl++;
+  }
+  var top=topCate();
+  var todo=[];
+  if(dn>0)todo.push('清掉今天到期的 '+dn+' 道错题（最多分两次，别一次硬顶）');
+  if(hl>0)todo.push('攻坚一轮，把 '+hl+' 个硬骨头（难度≥7）往下压');
+  if(top.n>0)todo.push('回「'+cateName(top.k)+'」精讲补一下，这章错得最多（'+top.n+' 道）');
+  var cdone=Object.keys(S.caseBest||{}).length;
+  if(cdone<3)todo.push('练一道案例动笔写，别只在脑子里过');
+  if(!todo.length)todo.push('做一套真题卷，检验能不能上 70%');
+  h+='<div class="card" style="background:#fff8ed;border:1px dashed #f8c98a"><b style="font-size:15px;color:#8a4b09">下周三件事</b><div class="sm" style="margin-top:8px;line-height:1.95;color:#7a4708">';
+  for(var j3=0;j3<Math.min(3,todo.length);j3++){h+=(j3+1)+'. '+esc(todo[j3])+'<br>';}
+  h+='</div></div>';
+  h+='<div class="grid2"><button class="btn ghost" data-go="#/dash">看板</button><button class="btn ghost" data-go="#/wrong">错题本</button></div>';
+  h+='<button class="btn line" style="width:100%;margin-top:9px" data-go="#/home">回首页</button>';
+  return h;
+}
 function vDash(){
   var byCate={},bySub={},tot=0,gseen={};
   for(var k in S.wrong){
@@ -2984,7 +3061,7 @@ function vDash(){
 /* ===== v27 进度导出 / 导入 ===== */
 var DBT={txt:'',prev:null,arm:'',msg:'',shown:false};
 var IMPPRE='SLYJ1:';
-function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp});}
+function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{}});}
 function impParse(txt){
   txt=(txt||'').trim();
   if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
@@ -3003,6 +3080,10 @@ function impSummary(o){
 }
 function mergeState(inc){
   S.stats=S.stats||{ans:0,right:0,best:0,days:[]};
+  if(inc.lg){S.lg=S.lg||{};for(var ld in inc.lg){var a2=inc.lg[ld]||{},b2=S.lg[ld]||null;
+    if(!b2){S.lg[ld]={ans:a2.ans||0,right:a2.right||0,heal:a2.heal||0,leak:a2.leak||0};}
+    else{b2.ans=Math.max(b2.ans||0,a2.ans||0);b2.right=Math.max(b2.right||0,a2.right||0);b2.heal=Math.max(b2.heal||0,a2.heal||0);b2.leak=Math.max(b2.leak||0,a2.leak||0);}
+  }}
   var a=inc.stats||{};
   S.stats.ans=Math.max(S.stats.ans||0,a.ans||0);
   S.stats.right=Math.max(S.stats.right||0,a.right||0);
