@@ -1597,6 +1597,34 @@ function vExamResult(){
   else if(pct>=55)msg='及格边缘，回头看错题所在小节，把错的那几条规则重新读一遍。';
   else msg='正确率偏低，先回精讲把这一章过一遍，再回来重考一次。';
   h+='<div class="card" style="padding:13px"><div class="tiny muted">'+msg+(isLaw2?'':(MK.chap?'':'　全卷客观题 28 分以上（70%）才谈得上给案例留余量。'))+'</div></div>';
+  // 错因标注：交卷后顺手标
+  var wl=[];
+  for(var wi0=0;wi0<MK.list.length;wi0++){
+    var it0=MK.list[wi0];
+    if(it0.t==='s'){if(MK.ans[wi0]!==BANK[it0.qi].a)wl.push({key:String(it0.qi),q:BANK[it0.qi],ty:'单选'});}
+    else if(it0.t==='m'){
+      var sel0=MK.ans[wi0]||[],ans0=MBANK[it0.qi].a;
+      var okm=(sel0.length===ans0.length);if(okm){for(var s0=0;s0<sel0.length;s0++){if(ans0.indexOf(sel0[s0])<0){okm=false;break;}}}
+      if(!okm)wl.push({key:'m'+it0.qi,q:MBANK[it0.qi],ty:'多选'});
+    }
+  }
+  if(wl.length){
+    S.why=S.why||{};
+    var un=0;for(var uw=0;uw<wl.length;uw++)if(!S.why[wl[uw].key])un++;
+    h+='<div class="card"><b style="font-size:15px">错的 '+wl.length+' 题，顺手标一下</b><div class="tiny muted" style="margin:5px 0 9px">'+(un?('还有 '+un+' 题没标。'):'都标完了。')+'标了才知道是没学会，还是会做但做错。</div>';
+    for(var lw=0;lw<Math.min(8,wl.length);lw++){
+      var ow=wl[lw],cw=S.why[ow.key]||'';
+      h+='<div style="padding:8px 0;border-bottom:1px solid #f2f6f8"><div style="font-size:12.5px;line-height:1.6;margin-bottom:6px"><span class="tiny muted">'+ow.ty+'　</span>'+esc((ow.q.q||'').slice(0,30))+'…</div><div style="display:flex;gap:5px;flex-wrap:wrap">';
+      for(var wj=0;wj<WHY.length;wj++){
+        var ww=WHY[wj],oon=(cw===ww.k);
+        h+='<button class="chip'+(oon?' on':'')+'" data-whyex="'+ow.key+'" data-wv="'+ww.k+'" style="font-size:11.5px;padding:4px 9px">'+(oon?'✓ ':'')+esc(ww.n)+'</button>';
+      }
+      h+='</div></div>';
+    }
+    if(wl.length>8)h+='<div class="tiny muted" style="margin-top:7px">只列了前 8 道，其余的去错题本里标。</div>';
+    h+='</div>';
+  }
+
   // 节奏体检
   if(MK.totalSec){
     var rec={s:60,m:90,c:600};
@@ -1640,6 +1668,15 @@ function vExamResult(){
   return h;
 }
 
+var WHY=[{k:'a',n:'不会',d:'知识点本身没掌握'},{k:'b',n:'记混',d:'几个概念搅在一起'},{k:'c',n:'看错题',d:'会做，但读题/审题出错'},{k:'d',n:'蒙的',d:'靠猜，答对也不稳'}];
+function whyName(k){for(var i=0;i<WHY.length;i++)if(WHY[i].k===k)return WHY[i].n;return '';}
+function whyStat(){
+  var r={a:0,b:0,c:0,d:0,tot:0};
+  for(var k in (S.why||{})){
+    var v=S.why[k];if(r[v]===undefined)continue;r[v]++;r.tot++;
+  }
+  return r;
+}
 var CATE=[
  {k:'dj',n:'等别与级别',kw:['等别','建筑物级别','库容','洪水标准','工程规模','临时性','水工建筑物']},
  {k:'dyh',n:'导流与围堰',kw:['导流','围堰','截流','戗堤','堰顶','基坑排水','初期排水','经常性排水']},
@@ -2157,7 +2194,7 @@ function vWrong(){
     var it=all[y];
     if(WCF&&it.c!==WCF)continue;
     var q=BANK[it.i];
-    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'　稳定度 '+Math.round(((S.srs[String(it.i)]||{}).S)||1)+' 天 · 难度 '+(((S.srs[String(it.i)]||{}).D)||5).toFixed(1)+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+'</div>';
+    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'　稳定度 '+Math.round(((S.srs[String(it.i)]||{}).S)||1)+' 天 · 难度 '+(((S.srs[String(it.i)]||{}).D)||5).toFixed(1)+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+((S.why||{})[String(it.i)]?'　<span class="tag" style="background:#eef6f9;color:#0b5566">'+esc(whyName(S.why[String(it.i)]))+'</span>':'')+'</div>';
     h+='<div style="font-size:14px;line-height:1.7">'+esc(q.q)+'</div>';
     h+='<div class="tiny" style="margin-top:6px;color:#0f766e">正确答案：'+esc(ansOf(q))+'</div>';
     h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1;padding:8px" data-oneq="'+it.i+'">重练这题</button><button class="btn ghost" style="flex:1;padding:8px;color:#9b2c2c" data-delg="'+esc(it.g)+'">移出这个考点</button></div></div>';
@@ -2260,6 +2297,15 @@ function vQuiz(){
   }
   if(QZ.pick>=0){
     h3+='<div class="expl"><b>'+(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a])+'</b>'+(QZ.pick===q.a&&QZ.credited===false?'<span class="tiny" style="color:#b45309;font-weight:700">　这题今天已经计过一次，不再推进记忆进度</span>':'')+'<br>'+esc(q.e)+'</div>';
+    if(QZ.pick!==q.a){
+      var curW=(S.why||{})[String(qi)]||'';
+      h3+='<div style="margin-top:11px"><div class="tiny muted" style="margin-bottom:6px">这题为什么错？（选一个，攒够能看出你真正的问题在哪）</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
+      for(var wi=0;wi<WHY.length;wi++){
+        var w=WHY[wi],on=(curW===w.k);
+        h3+='<button class="chip'+(on?' on':'')+'" data-why="'+w.k+'" title="'+esc(w.d)+'" style="font-size:12px;padding:6px 11px">'+(on?'✓ ':'')+esc(w.n)+'</button>';
+      }
+      h3+='</div></div>';
+    }
     h3+='<button class="btn" style="width:100%;margin-top:12px" data-next="1">'+(QZ.i+1>=QZ.list.length?'看结果':'下一题')+'</button>';
   }
   h3+='</div>';
@@ -2419,6 +2465,21 @@ document.addEventListener('click',function(e){
     if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi);}
     else{QZ.streak=0;markWrong(qi);}
     punch();save();render();return;
+  }
+  var wex=t.closest('[data-whyex]');
+  if(wex){
+    var kx=wex.getAttribute('data-whyex'),vx=wex.getAttribute('data-wv');
+    S.why=S.why||{};
+    if(S.why[kx]===vx)delete S.why[kx];else S.why[kx]=vx;
+    save();render();return;
+  }
+  var wy=t.closest('[data-why]');
+  if(wy){
+    var qi2=QZ.list[QZ.i];if(qi2===undefined)return;
+    S.why=S.why||{};
+    var wk=wy.getAttribute('data-why');
+    if(S.why[String(qi2)]===wk){delete S.why[String(qi2)];}else{S.why[String(qi2)]=wk;}
+    save();render();return;
   }
   var nx=t.closest('[data-next]');
   if(nx){QZ.i++;QZ.pick=-1;render();return;}
@@ -3112,6 +3173,25 @@ function vDash(){
   }
   h+='</div>';
 
+  // 错因分布
+  var ws2=whyStat();
+  if(ws2.tot){
+    var wrows=[['a','不会','知识点没掌握','#be123c','回精讲，把这一节的规则从头读一遍'],['b','记混','概念搅在一起','#b45309','做对比表：把相近的几个概念列成一行一列对照'],['c','看错题','会做但审题出错','#0e7490','放慢读题，圈出"不正确的是""错误的是"这类反向词'],['d','蒙的','靠猜','#8a9aa8','覆盖面不够，先把这章的题库过一遍']];
+    var wmx2=1;for(var wi2=0;wi2<4;wi2++)if(ws2[wrows[wi2][0]]>wmx2)wmx2=ws2[wrows[wi2][0]];
+    var wtop=wrows[0];for(var wi3=1;wi3<4;wi3++)if(ws2[wrows[wi3][0]]>ws2[wtop[0]])wtop=wrows[wi3];
+    h+='<div class="card"><b style="font-size:15px">错在哪一步</b><div class="tiny muted" style="margin:5px 0 10px">已标记错因的 '+ws2.tot+' 道错题。四种原因的补法完全不同。</div>';
+    for(var wi4=0;wi4<4;wi4++){
+      var wr=wrows[wi4],wv=ws2[wr[0]];
+      h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+wr[1]+'<span class="tiny muted">　'+wr[2]+'</span></span><span style="font-weight:700;color:'+wr[3]+'">'+wv+'</span></div>';
+      h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(wv/wmx2*100)+'%;background:'+wr[3]+'"></i></div></div>';
+    }
+    h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;margin-top:9px;padding-top:9px;line-height:1.85">最多的是「<b>'+wtop[1]+'</b>」（'+ws2[wtop[0]]+' 道）：'+wtop[4]+'。</div>';
+    if(ws2.tot<Object.keys(S.wrong||{}).length){
+      h+='<div class="tiny muted" style="margin-top:6px">还有 '+(Object.keys(S.wrong||{}).length-ws2.tot)+' 道错题没标错因——下次答错时顺手点一下。</div>';
+    }
+    h+='</div>';
+  }
+
   // SRS 分布
   h+='<div class="card"><b style="font-size:15px">记忆调度分布</b><div class="tiny muted" style="margin:5px 0 10px">间隔按稳定度自适应（1 天起，答对拉长、答错回落），稳定度到 30 天且连对 3 次毕业；同一考点每天只计一次。</div>';
   var rows=[['今天到期',srs.due,'#be123c'],['1–3 天',srs.d3,'#0e7490'],['4–7 天',srs.d7,'#0e7490'],['7 天以上',srs.far,'#8a9aa8']];
@@ -3190,7 +3270,7 @@ function vDash(){
 /* ===== v27 进度导出 / 导入 ===== */
 var DBT={txt:'',prev:null,arm:'',msg:'',shown:false};
 var IMPPRE='SLYJ1:';
-function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{}});}
+function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{},why:S.why||{}});}
 function impParse(txt){
   txt=(txt||'').trim();
   if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
@@ -3209,6 +3289,7 @@ function impSummary(o){
 }
 function mergeState(inc){
   S.stats=S.stats||{ans:0,right:0,best:0,days:[]};
+  if(inc.why){S.why=S.why||{};for(var wq in inc.why){if(!S.why[wq])S.why[wq]=inc.why[wq];}}
   if(inc.lg){S.lg=S.lg||{};for(var ld in inc.lg){var a2=inc.lg[ld]||{},b2=S.lg[ld]||null;
     if(!b2){S.lg[ld]={ans:a2.ans||0,right:a2.right||0,heal:a2.heal||0,leak:a2.leak||0};}
     else{b2.ans=Math.max(b2.ans||0,a2.ans||0);b2.right=Math.max(b2.right||0,a2.right||0);b2.heal=Math.max(b2.heal||0,a2.heal||0);b2.leak=Math.max(b2.leak||0,a2.leak||0);}
