@@ -2201,17 +2201,14 @@ function vWrong(){
     h+='<button class="btn" style="width:100%" data-mode="mix">去刷题（10 道）</button>';
     return h;
   }
-  h+='<div class="card" style="margin-top:12px"><div class="sm" style="margin-bottom:9px"><b>按章节看</b></div><div class="chips">';
-  var ks=Object.keys(catCnt);ks.sort(function(a,b){return catCnt[b]-catCnt[a];});
-  for(var x=0;x<ks.length;x++){h+='<span class="chip" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
-  h+='</div></div>';
-  if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:10px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
-  h+='<div class="card" style="margin-bottom:12px"><div class="sm" style="margin-bottom:6px"><b>按章节清卷</b></div><div class="tiny muted" style="margin-bottom:9px">把这章的错题串成一张卷，最多 15 题。间隔按每道题自己的遗忘速度算（稳定度到 30 天、且连对 3 次才算掌握）——不是答一次就清掉，这是故意的。</div><div class="chips">';
-  var cks=Object.keys(catCnt);cks.sort(function(a,b){return catCnt[b]-catCnt[a];});
-  for(var z=0;z<cks.length;z++){h+='<span class="chip" data-wq="'+cks[z]+'">'+esc(cateName(cks[z]))+' '+catCnt[cks[z]]+' 题</span>';}
-  h+='</div></div>';
-  h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不推进进度——防自欺的，别绕。<br>“稳定度”是这个考点在你脑子里还能撑几天：答对一次会变长，答错会大幅回落。长到 30 天以上就算拿下了。</div></div>';
   var WCF=window._wcf||'';
+  h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px"><b class="sm">按章节</b>'+(WCF?'<button class="chip" style="margin:0" data-wcat="">看全部</button>':'')+'</div><div class="chips">';
+  var ks=Object.keys(catCnt);ks.sort(function(a,b){return catCnt[b]-catCnt[a];});
+  for(var x=0;x<ks.length;x++){h+='<span class="chip'+(WCF===ks[x]?' on':'')+'" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
+  h+='</div></div>';
+  if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
+  h+='<div style="display:flex;gap:8px;margin-bottom:12px">'+(WCF?'<button class="btn" style="flex:1" data-wq="'+WCF+'">清这一章（最多 15 题）</button>':'<button class="btn ghost" style="flex:1" data-mode="wrong">整本抽 20 题练</button>')+'</div>';
+  h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不推进进度——防自欺的，别绕。<br>“稳定度”是这个考点在你脑子里还能撑几天：答对一次会变长，答错会大幅回落。长到 30 天以上就算拿下了。</div></div>';
   for(var y=0;y<all.length;y++){
     var it=all[y];
     if(WCF&&it.c!==WCF)continue;
@@ -2618,7 +2615,9 @@ function vZT(){
   h+='</div>';
   var arr=[];
   for(var i=0;i<ZTD.length;i++){if(ZTD[i].y===ZS.y&&ZTD[i].s===ZS.s)arr.push(ZTD[i]);}
+  ZS.n=arr.length;
   h+='<div class="hd"><h1 style="font-size:16px">'+ZS.y+' 年 · '+esc(subName(ZS.s))+'</h1><span class="v">'+arr.length+' 题</span></div>';
+  if(arr.length){h+='<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn ghost" style="flex:1;padding:8px" data-ztall="1">全部展开答案</button><button class="btn ghost" style="flex:1;padding:8px" data-ztall="0">全部收起</button></div>';}
   if(!arr.length){h+='<div class="empty">这一科这一年的题还没补上。</div>';return h;}
   for(var q=0;q<arr.length;q++){
     var it=arr[q],open=!!ZS.open[q];
@@ -2641,6 +2640,7 @@ document.addEventListener('click',function(e){
   var zy=t.closest('[data-zty]');if(zy){ZS.y=parseInt(zy.getAttribute('data-zty'),10);ZS.open={};render();return;}
   var zs=t.closest('[data-zts]');if(zs){ZS.s=zs.getAttribute('data-zts');ZS.open={};render();return;}
   var zo=t.closest('[data-ztopen]');if(zo){var kk=zo.getAttribute('data-ztopen');ZS.open[kk]=!ZS.open[kk];render();return;}
+  var za=t.closest('[data-ztall]');if(za){var on=za.getAttribute('data-ztall')==='1';for(var i9=0;i9<(ZS.n||0);i9++){ZS.open[i9]=on;}render();return;}
   var sb=t.closest('[data-sub]');if(sb){setSub(sb.getAttribute('data-sub'));return;}
 });
 
