@@ -2597,6 +2597,21 @@ window.ZTD=NEW_ZT;
   for(var k=0;k<NEW_CATE.length;k++)CATE.push(NEW_CATE[k]);
   for(var m2=0;m2<NEW_CALC.length;m2++)BANK.push(NEW_CALC[m2]);
 })();
+
+/* ===== v43 短解析补全：模板化题目补成可读解释 ===== */
+(function(){
+  var E_MAT='材料预算价格由四项组成：材料原价（或供应价）、运杂费、运输损耗费、采购及保管费。它是编制预算定额、确定材料费的基础，不等于市场成交价；采购及保管费是四项里固定的一项，漏掉就错。';
+  var E_MEC='机械台班单价由七项组成：折旧费、大修理费、经常修理费、安拆费及场外运费、人工费、燃料动力费、税费。折旧、大修、经常修理属分摊到台班的固定费用，人工与燃料动力费属可变费用；台班单价里不单列管理费或利润。';
+  var E_WAR='最低保修期限分档记：地基基础与主体结构为设计文件规定的合理使用年限；屋面防水、有防水要求的卫生间房间和外墙面防渗漏为 5 年；供热与供冷系统为 2 个采暖期、供冷期；电气管线、给排水管道、设备安装和装修工程为 2 年。';
+  function fix(q){
+    if(!q||(q.e||'').length>=6)return;
+    if(q.q.indexOf('材料预算价格')>-1)q.e=E_MAT;
+    else if(q.q.indexOf('机械台班单价')>-1)q.e=E_MEC;
+    else if(q.q.indexOf('保修')>-1)q.e=E_WAR;
+  }
+  for(var i=0;i<BANK.length;i++)fix(BANK[i]);
+  for(var j=0;j<MBANK.length;j++)fix(MBANK[j]);
+})();
 var SUBJ=[{k:'sl',n:'水利实务'},{k:'fg',n:'建设工程法规'},{k:'jj',n:'建设工程经济'},{k:'gl',n:'施工管理'}];
 function curSub(){return S.curSub||'sl';}
 function subName(k){for(var i=0;i<SUBJ.length;i++){if(SUBJ[i].k===k)return SUBJ[i].n;}return '';}
