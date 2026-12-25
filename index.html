@@ -2836,7 +2836,38 @@ function vDash(){
     h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+rows[r2][0]+'</span><span style="font-weight:700;color:'+rows[r2][2]+'">'+rows[r2][1]+'</span></div>';
     h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(rows[r2][1]/sm*100)+'%;background:'+rows[r2][2]+'"></i></div></div>';
   }
-  h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button><button class="btn ghost" style="width:100%;margin-top:8px" data-go="#/data">进度备份（导出 / 导入）</button></div>';
+  h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-go="#/wrong">去清错题</button></div>';
+
+  // 稳定度分布 + 硬骨头
+  var sd=[['<3 天（随时会忘）',0,'#be123c'],['3–10 天（正在长）',0,'#b45309'],['10–30 天（快掌握）',0,'#0e7490'],['≥30 天（已牢）',0,'#0f766e']];
+  var hard=[];
+  for(var k3 in (S.srs||{})){
+    var r3=S.srs[k3]||{},sv=(+r3.S||1),dv=(+r3.D||5);
+    if(sv<3)sd[0][1]++;else if(sv<10)sd[1][1]++;else if(sv<30)sd[2][1]++;else sd[3][1]++;
+    var q3=BANK[parseInt(k3,10)];
+    if(q3&&!S.done[parseInt(k3,10)])hard.push({i:parseInt(k3,10),D:dv,S:sv,q:q3});
+  }
+  h+='<div class="card"><b style="font-size:15px">记得有多牢</b><div class="tiny muted" style="margin:5px 0 10px">按每个考点的稳定度分档。左边堆得越多，说明你记的东西还撑不住一个月。</div>';
+  var sm2=1;for(var r4=0;r4<4;r4++)if(sd[r4][1]>sm2)sm2=sd[r4][1];
+  for(var r5=0;r5<4;r5++){
+    h+='<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>'+sd[r5][0]+'</span><span style="font-weight:700;color:'+sd[r5][2]+'">'+sd[r5][1]+'</span></div>';
+    h+='<div class="bar" style="height:6px"><i style="width:'+Math.round(sd[r5][1]/sm2*100)+'%;background:'+sd[r5][2]+'"></i></div></div>';
+  }
+  hard.sort(function(x,y){return y.D-x.D||x.S-y.S;});
+  if(hard.length){
+    h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">最硬的 '+Math.min(6,hard.length)+' 个考点</div><div class="tiny muted" style="margin-bottom:7px">难度高、稳定度低，是你现在最该盯的。点一行直接单练。</div>';
+    for(var hx=0;hx<Math.min(6,hard.length);hx++){
+      var o3=hard[hx];
+      h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f4f8fa;cursor:pointer" data-oneq="'+o3.i+'">';
+      h+='<span style="font-size:11px;font-weight:700;color:#be123c;width:26px">D'+o3.D.toFixed(1)+'</span>';
+      h+='<span style="flex:1;font-size:12.5px;line-height:1.5">'+esc((o3.q.q||'').slice(0,34))+(o3.q.q.length>34?'…':'')+'</span>';
+      h+='<span class="tiny muted" style="width:40px;text-align:right">'+Math.round(o3.S)+'天</span></div>';
+    }
+    h+='</div>';
+  }else{
+    h+='<div class="tiny muted" style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:10px">没有待清的硬骨头。此刻的短板在案例和真题，不在记忆。</div>';
+  }
+  h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-go="#/data">进度备份（导出 / 导入）</button></div>';
 
   // 冲刺 / 案例 / 模考
   var spn=0;for(var p2 in (S.sp||{}))if(S.sp[p2])spn++;
