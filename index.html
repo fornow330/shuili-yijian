@@ -121,6 +121,44 @@ h1,h2,h3,h4{margin:0}
 var LS='slyj_v01';
 var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},caseCk:{},caseBest:{},stats:{ans:0,right:0,best:0,days:[]}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
+/* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
+function ensureS(){
+  if(!S||typeof S!=='object')S=JSON.parse(JSON.stringify(DEF));
+  S.exam=typeof S.exam==='string'&&S.exam?S.exam:DEF.exam;
+  S.start=typeof S.start==='string'&&S.start?S.start:DEF.start;
+  ['done','read','sp','caseCk','caseBest','srs','cw','wk','game'].forEach(function(k){
+    var v=S[k];
+    if(!v||typeof v!=='object'||Object.prototype.toString.call(v)==='[object Array]')S[k]={};
+  });
+  if(!S.bad||typeof S.bad!=='object'||Object.prototype.toString.call(S.bad)==='[object Array]')S.bad={g3:[]};
+  if(Object.prototype.toString.call(S.bad.g3)!=='[object Array]')S.bad.g3=[];
+  if(!S.wrong||typeof S.wrong!=='object'||Object.prototype.toString.call(S.wrong)==='[object Array]')S.wrong={};
+  for(var q in S.wrong){var w=S.wrong[q];if(!w||typeof w!=='object'){S.wrong[q]={n:0};continue;}if(typeof w.n!=='number'||!isFinite(w.n))w.n=0;}
+  if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={};
+  ['ans','right','best'].forEach(function(k){if(typeof S.stats[k]!=='number'||!isFinite(S.stats[k]))S.stats[k]=0;});
+  if(Object.prototype.toString.call(S.stats.days)!=='[object Array]')S.stats.days=[];
+  S.stats.days=S.stats.days.filter(function(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);});
+  if(Object.prototype.toString.call(S.examLog)!=='[object Array]')S.examLog=[];
+  S.examLog=S.examLog.filter(function(x){return x&&typeof x==='object'&&Object.prototype.toString.call(x)!=='[object Array]';}).map(function(x){
+    if(typeof x.d!=='string')x.d='';
+    x.sc=Number(x.sc);if(!isFinite(x.sc))x.sc=0;
+    x.mx=Number(x.mx);if(!isFinite(x.mx)||x.mx<=0)x.mx=40;
+    if(typeof x.chap!=='string')x.chap='';
+    return x;
+  }).slice(-40);
+  if(!S.examBest||typeof S.examBest!=='object'||Object.prototype.toString.call(S.examBest)==='[object Array]')S.examBest=null;
+  if(['sl','fg','jj','gl'].indexOf(S.curSub)<0)S.curSub='sl';
+  for(var cb in S.caseBest){var vb=Number(S.caseBest[cb]);S.caseBest[cb]=isFinite(vb)?vb:0;}
+  for(var c2 in S.cw){
+    var r2=S.cw[c2];
+    if(!r2||typeof r2!=='object'){S.cw[c2]={txt:'',ts:0,got:0,tot:0,secs:0};continue;}
+    r2.txt=typeof r2.txt==='string'?r2.txt:'';r2.got=Number(r2.got)||0;r2.tot=Number(r2.tot)||0;r2.ts=Number(r2.ts)||0;
+    r2.secs=Number(r2.secs);if(!isFinite(r2.secs)||r2.secs<0)r2.secs=0;
+  }
+  for(var c3 in S.caseCk){if(Object.prototype.toString.call(S.caseCk[c3])!=='[object Array]')S.caseCk[c3]=[];}
+  return S;
+}
+ensureS();
 function save(){S.wk=S.wk||{};try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 
@@ -2750,6 +2788,7 @@ function cwRecalc(){
 }
 function vCaseW(id){
   var c=null;
+  if(!id&&!CW.id)id=CASES[0]?CASES[0].id:'';   /* v46：从冲刺日卡等无参入口进来时默认第一题，不再显示"案例不存在" */
   for(var i=0;i<CASES.length;i++){if(CASES[i].id===(id||CW.id)){c=CASES[i];}}
   if(!c)return '<div class="empty">案例不存在</div>';
   CW.id=c.id;
@@ -3471,7 +3510,7 @@ function mergeState(inc){
 function doReplace(inc){
   ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
   if(inc.exam)S.exam=inc.exam;if(inc.start)S.start=inc.start;
-  ensureSrs();
+  ensureS();ensureSrs();
 }
 function vData(){
   var h='<span class="back" data-go="#/dash">‹ 返回看板</span>';
