@@ -1100,7 +1100,7 @@ function vHome(){
   var _dl=daysLeft();
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
   h+='<div class="grid2"><button class="btn ghost" data-mode="mix">刷 10 道题</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
-  h+='<div class="chips navchips" style="margin-top:11px"><button class="chip" data-go="#/dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19v-8M12 19V5M19 19v-5"/></svg>看板</button><button class="chip" data-go="#/week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M10 8h9M10 12h9M10 16h6"/></svg>本周账本</button><button class="chip" data-go="#/predict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.4"/></svg>估分</button><button class="chip" data-go="#/report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3.6" width="14" height="16.8" rx="2"/><path d="M8.6 9h6.8M8.6 13h6.8M8.6 17h4"/></svg>本周报告</button><button class="chip" data-go="#/cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="6.4" width="12.8" height="14" rx="2"/><path d="M7.2 6.4V4.2h11.4V15"/></svg>记忆卡</button><button class="chip" data-go="#/search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="M15.6 15.6L20 20"/></svg>搜题</button><button class="chip" data-go="#/star"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4.4l2.35 4.9 5.15.72-3.75 3.63.9 5.15L12 16.9l-4.65 2.5.9-5.15L4.5 10.02l5.15-.72z"/></svg>收藏夹</button>'+( _dl>0&&_dl<=30?'<button class="chip" data-go="#/sprint" style="border-color:#0e7490;color:#0e7490">⏳ 冲刺 D-'+_dl+'</button>':'')+'</div></div>';
+  h+='<div class="chips navchips" style="margin-top:11px"><button class="chip" data-go="#/dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19v-8M12 19V5M19 19v-5"/></svg>看板</button><button class="chip" data-go="#/week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M10 8h9M10 12h9M10 16h6"/></svg>本周账本</button><button class="chip" data-go="#/predict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.4"/></svg>估分</button><button class="chip" data-go="#/report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3.6" width="14" height="16.8" rx="2"/><path d="M8.6 9h6.8M8.6 13h6.8M8.6 17h4"/></svg>本周报告</button><button class="chip" data-go="#/cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="6.4" width="12.8" height="14" rx="2"/><path d="M7.2 6.4V4.2h11.4V15"/></svg>记忆卡</button><button class="chip" data-go="#/search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="M15.6 15.6L20 20"/></svg>搜题</button><button class="chip" data-go="#/star"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4.4l2.35 4.9 5.15.72-3.75 3.63.9 5.15L12 16.9l-4.65 2.5.9-5.15L4.5 10.02l5.15-.72z"/></svg>收藏夹</button><button class="chip" data-go="#/build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M4 12h13M4 17h7"/><path d="M17.5 15.5l2.5 2.5 2.5-2.5" stroke-linejoin="round"/></svg>组卷</button>'+( _dl>0&&_dl<=30?'<button class="chip" data-go="#/sprint" style="border-color:#0e7490;color:#0e7490">⏳ 冲刺 D-'+_dl+'</button>':'')+'</div></div>';
   h+=covCard();
   var tp=topCate();
   if(tp.n>0){
@@ -1116,6 +1116,7 @@ function vReport(){
   var pr=prev.ans?Math.round(prev.right/prev.ans*100):0;
   var prj=planReadCnt(w),pd=planDone(w);
   var h='<div class="hd"><h1>本周学习报告</h1><span class="v">第 '+w+' 周</span></div>';
+  h+=curve14();
   h+='<button class="btn ghost" style="width:100%;margin-bottom:10px" data-go="#/dash">📊 打开全周期数据看板</button>';
   h+='<div class="grid2"><div class="stat"><div class="n">'+cur.ans+'</div><div class="t">本周答题</div></div><div class="stat"><div class="n">'+(cur.ans?cr+'%':'—')+'</div><div class="t">本周正确率</div></div></div>';
   h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n" style="color:'+(cur.wrong>0?'#be123c':'#0f766e')+'">'+cur.wrong+'</div><div class="t">本周新增错题</div></div><div class="stat"><div class="n">'+prj.n+'/'+prj.t+'</div><div class="t">本周精讲进度</div></div></div>';
@@ -1863,6 +1864,105 @@ function startTimer(sec){
   },1000);
 }
 
+/* ===== v55 自定义组卷 + 14 天曲线 + 错误兜底 ===== */
+function showErrBar(msg){
+  try{
+    var d=document.getElementById('errbar');
+    if(!d){d=document.createElement('div');d.id='errbar';
+      d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#7f1d1d;color:#fff;font-size:12.5px;line-height:1.5;padding:9px 12px;border-radius:10px;z-index:120;box-shadow:0 10px 26px -12px rgba(0,0,0,.7)';
+      document.body.appendChild(d);}
+    d.textContent=msg;
+    clearTimeout(window._ebT);
+    window._ebT=setTimeout(function(){if(d&&d.parentNode)d.parentNode.removeChild(d);},7000);
+  }catch(x){}
+}
+window.addEventListener('error',function(e){
+  if(!e||!e.message)return;
+  showErrBar('页面脚本出错（已拦截，可继续使用）：'+e.message);
+});
+window.addEventListener('unhandledrejection',function(e){
+  var m=e&&e.reason&&e.reason.message?e.reason.message:String(e&&e.reason||'未知');
+  showErrBar('异步任务出错（已拦截）：'+m);
+});
+function curve14(){
+  var days=[],now=new Date();
+  function ds(x){return x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);}
+  for(var i=13;i>=0;i--){
+    var dt=new Date(now.getTime()-i*86400000),k=ds(dt),o=(S.lg||{})[k]||{ans:0,right:0};
+    days.push({d:dt.getDate(),a:+o.ans||0,r:+o.right||0});
+  }
+  var max=1;for(var j=0;j<days.length;j++)if(days[j].a>max)max=days[j].a;
+  var W=308,H=76,bw=16;
+  var h='<div class="card"><b style="font-size:14px">近 14 天做题量</b><div class="tiny muted" style="margin:6px 0 8px">柱=当天题量，橙点=当天正确率位置</div>';
+  h+='<svg viewBox="0 0 '+W+' '+(H+16)+'" style="width:100%;height:auto;display:block">';
+  for(var k2=0;k2<days.length;k2++){
+    var x=k2*22+3,hh=Math.max(2,Math.round(days[k2].a/max*H)),y=H-hh;
+    h+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+hh+'" rx="3" fill="'+(days[k2].a?'#0891b2':'#e5ecf1')+'"></rect>';
+    if(days[k2].a){
+      var p=Math.round(days[k2].r/days[k2].a*100);
+      h+='<circle cx="'+(x+bw/2)+'" cy="'+(H-Math.max(2,p/100*H))+'" r="2.7" fill="#f97316"></circle>';
+    }
+    h+='<text x="'+(x+bw/2)+'" y="'+(H+12)+'" font-size="9" text-anchor="middle" fill="#8aa0ae">'+days[k2].d+'</text>';
+  }
+  h+='</svg></div>';
+  return h;
+}
+var BQ={sub:'sl',scope:'all',n:10};
+function bqPool(){
+  var out=[];
+  for(var i=0;i<BANK.length;i++){
+    var b=BANK[i];if(!b||!b.q)continue;
+    if((b.s||'sl')!==BQ.sub)continue;
+    if(Object.prototype.toString.call(b.a)==='[object Array]')continue;
+    var r=S.srs[i]||{};
+    if(BQ.scope==='fresh'&&S.srs[i])continue;
+    if(BQ.scope==='wrong'&&!S.wrong[i])continue;
+    if(BQ.scope==='fav'&&!S.fav[i])continue;
+    if(BQ.scope==='due'&&!(r.due&&r.due<=todayStr()))continue;
+    out.push(i);
+  }
+  return out;
+}
+function vBuild(){
+  var pool=bqPool();
+  var subs=[['sl','水利实务'],['fg','法规'],['jj','经济'],['gl','管理']];
+  var scopes=[['all','全部'],['fresh','没做过'],['wrong','错题'],['fav','收藏'],['due','今日到期']];
+  var ns=[10,20,40];
+  var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
+  h+='<div class="hd"><h1>自定义组卷</h1><span class="v">'+pool.length+' 题可选</span></div>';
+  h+='<div class="card"><b style="font-size:14px">科目</b><div class="chips" style="margin-top:8px">';
+  for(var i=0;i<subs.length;i++){
+    var on=BQ.sub===subs[i][0];
+    h+='<span class="chip" data-bq="sub:'+subs[i][0]+'" style="'+(on?'border-color:#0e7490;color:#0e7490;font-weight:800':'')+'">'+subs[i][1]+'</span>';
+  }
+  h+='</div></div>';
+  h+='<div class="card" style="margin-top:10px"><b style="font-size:14px">范围</b><div class="chips" style="margin-top:8px">';
+  for(var j=0;j<scopes.length;j++){
+    var on2=BQ.scope===scopes[j][0];
+    h+='<span class="chip" data-bq="scope:'+scopes[j][0]+'" style="'+(on2?'border-color:#0e7490;color:#0e7490;font-weight:800':'')+'">'+scopes[j][1]+'</span>';
+  }
+  h+='</div></div>';
+  h+='<div class="card" style="margin-top:10px"><b style="font-size:14px">题量</b><div class="chips" style="margin-top:8px">';
+  for(var k=0;k<ns.length;k++){
+    var on3=BQ.n===ns[k];
+    h+='<span class="chip" data-bq="n:'+ns[k]+'" style="'+(on3?'border-color:#0e7490;color:#0e7490;font-weight:800':'')+'">'+ns[k]+' 题</span>';
+  }
+  h+='</div></div>';
+  if(!pool.length){
+    h+='<div class="empty">这个组合下没有可练的题。<br>换个科目，或把范围放宽到「全部」。</div>';
+  }else{
+    h+='<button class="btn" style="width:100%;margin-top:14px" data-bqgo="1">开始 · 抽 '+Math.min(BQ.n,pool.length)+' 题</button>';
+  }
+  h+='<div class="note">组卷只取单选（多选请用「多选专项」）。抽到的题照常计入正确率与记忆曲线。</div>';
+  return h;
+}
+function bqStart(){
+  var pool=bqPool();if(!pool.length)return;
+  for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t;}
+  pool=pool.slice(0,Math.min(BQ.n,pool.length));
+  QZ={list:pool,i:0,pick:-1,done:false,timed:false,to:false,tl:45,right:0,streak:0,cate:'',wc:0,dr:0,snap:null,varyQi:null};
+  if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
+}
 /* ===== v54 收藏夹 + 四科覆盖 ===== */
 function covCard(){
   var SUBS=['sl','fg','jj','gl'],tot={},tch={},seen={};
@@ -1951,6 +2051,10 @@ document.addEventListener('click',function(e){
   if(!e.target||!e.target.closest)return;
   var uf=e.target.closest('[data-unfav]');
   if(uf){e.preventDefault();e.stopPropagation();var i0=parseInt(uf.getAttribute('data-unfav'),10);if(!isNaN(i0)){delete S.fav[i0];save();render();}return;}
+  var bq=e.target.closest('[data-bq]');
+  if(bq){e.preventDefault();var spec=(bq.getAttribute('data-bq')||'').split(':');if(spec.length===2){if(spec[0]==='sub')BQ.sub=spec[1];else if(spec[0]==='scope')BQ.scope=spec[1];else if(spec[0]==='n')BQ.n=parseInt(spec[1],10)||10;}render();return;}
+  var bqgo=e.target.closest('[data-bqgo]');
+  if(bqgo){e.preventDefault();bqStart();return;}
   var sq=e.target.closest('[data-starquiz]');
   if(sq){e.preventDefault();startStarQuiz();return;}
   var fv=e.target.closest('[data-fav]');
@@ -1980,6 +2084,7 @@ function render(){
   else if(v==='card')html=vCard();
   else if(v==='search')html=vSearch();
   else if(v==='star')html=vStar();
+  else if(v==='build')html=vBuild();
   else if(v==='sprint')html=vSprint();
   else if(v==='dash')html=vDash();
   else if(v==='cards')html=vFCards();
