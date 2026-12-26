@@ -147,6 +147,11 @@ function ensureS(){
     return x;
   }).slice(-40);
   if(!S.examBest||typeof S.examBest!=='object'||Object.prototype.toString.call(S.examBest)==='[object Array]')S.examBest=null;
+  if(S.examBest){
+    S.examBest.score=Number(S.examBest.score)||0;
+    S.examBest.mx=Number(S.examBest.mx)||40;
+    if(S.examBest.score>S.examBest.mx){S.examBest=null;}   /* 旧版把法规卷分数写进全卷记录，口径不符，丢弃 */
+  }
   if(['sl','fg','jj','gl'].indexOf(S.curSub)<0)S.curSub='sl';
   for(var cb in S.caseBest){var vb=Number(S.caseBest[cb]);S.caseBest[cb]=isFinite(vb)?vb:0;}
   for(var c2 in S.cw){
@@ -1529,6 +1534,12 @@ function mkSettle(){
   MK.spend[MK.i]=(MK.spend[MK.i]||0)+Math.max(0,Math.round((Date.now()-MK.curTs)/1000));
   MK.curTs=0;
 }
+/* v47：翻题时结算“上一题”的停留时间，否则整卷每题用时只记最后一题 */
+function mkSettleAt(idx){
+  if(!MK.curTs||idx===undefined||idx===null||idx<0)return;
+  MK.spend[idx]=(MK.spend[idx]||0)+Math.max(0,Math.round((Date.now()-MK.curTs)/1000));
+  MK.curTs=0;
+}
 function finishExam(){
   stopMK();
   if(MK.submitted)return;
@@ -1539,11 +1550,11 @@ function finishExam(){
     if(it.t==='s'){var okS=(MK.ans[i]===BANK[it.qi].a);if(okS){sc+=1;sing++;}wkAdd(it.qi,okS);S.stats.ans++;if(okS)S.stats.right++;}
     else if(it.t==='m'){var v=multiScore(MBANK[it.qi],MK.ans[i]||[]);sc+=v;mul+=v;S.stats.ans++;if(v>=2)S.stats.right++;}
   }
-  if(MK.curTs&&!MK.spend[MK.i]){MK.spend[MK.i]=Math.round((Date.now()-MK.curTs)/1000);}
+  mkSettleAt(MK.i);
   MK.totalSec=MK.t0?Math.max(1,Math.round((Date.now()-MK.t0)/1000)):0;
   MK.score=sc;MK.sing=sing;MK.mul=mul;punch();
   S.examBest=S.examBest||{};
-  if(sc>(S.examBest.score||0)){S.examBest.score=sc;S.examBest.when=todayStr();}
+  if(!MK.chap&&sc>(S.examBest.score||0)){S.examBest.score=sc;S.examBest.when=todayStr();S.examBest.mx=MK.max||40;}
   S.examLog=S.examLog||[];
   S.examLog.push({d:todayStr(),chap:MK.chap||'',sc:sc,mx:MK.max||40});
   if(S.examLog.length>40)S.examLog=S.examLog.slice(-40);
@@ -1551,11 +1562,11 @@ function finishExam(){
   render();
 }
 function vExam(){
-  if(MK.on&&!MK.submitted&&MK.curIdx!==MK.i){MK.curIdx=MK.i;MK.curTs=Date.now();}
+  if(MK.on&&!MK.submitted&&MK.curIdx!==MK.i){mkSettleAt(MK.curIdx);MK.curIdx=MK.i;MK.curTs=Date.now();}
   if(!MK.on){
     var h='<div class="hd"><h1>全真模拟</h1><span class="v">'+esc(subName(curSub()))+'</span></div>';
     h+='<div class="card"><div style="font-size:14px;line-height:1.9">· <b>全卷</b>：20 单选（各1分）+ 10 多选（各2分）+ 5 案例，限时 240 分钟<br>· <b>单章卷</b>：该章 10 单选 + 8 多选，限时 45 分钟，适合阶段性检验<br>· 多选少选按选中项每个 0.5 分给分，错选不得分<br>· 到点自动交卷</div></div>';
-    if(S.examBest&&S.examBest.score){h+='<div class="card" style="padding:12px 14px"><div class="sm">全卷历史最好：<b style="color:#0e7490;font-size:18px">'+S.examBest.score+'</b> / 40　<span class="tiny muted">'+esc(S.examBest.when||'')+'</span></div></div>';}
+    if(S.examBest&&S.examBest.score){h+='<div class="card" style="padding:12px 14px"><div class="sm">全卷历史最好：<b style="color:#0e7490;font-size:18px">'+S.examBest.score+'</b> / '+(S.examBest.mx||40)+'　<span class="tiny muted">'+esc(S.examBest.when||'')+'</span></div></div>';}
     var LG=S.examLog||[];
     if(LG.length){
       var last=LG.slice(-8).reverse();
@@ -1635,11 +1646,15 @@ function vExamResult(){
     }
     h+='</div>';
   }
-  var line=isLaw2?60:70,msg;
+  var msg;
   if(isLaw2){
     if(pct>=70)msg='法规卷 60% 及格、70% 以上比较稳，现在这个正确率已经有余量，保持。';
     else if(pct>=60)msg='刚过 60% 及格线，多选失分是主因的话，回去把"应否决投标""无效合同""保修期限"这三组再背一遍。';
     else msg='未到 60%。法规失分集中在张冠李戴，不是记不住——把错题所在章节的规则重新过一遍，别靠刷题硬记。';
+  }else if(!MK.chap){
+    if(pct>=70)msg='全卷客观题正确率过 70%，给案例留的余量够了，重点转到案例默写。';
+    else if(pct>=55)msg='及格边缘：客观题还得稳住 5 分以上，才能给案例留出容错空间。';
+    else msg='客观题正确率偏低，先把错题所在章节的规则过一遍，再上全卷。';
   }else if(pct>=70)msg='这一章基础比较稳，可以进案例和综合题了。';
   else if(pct>=55)msg='及格边缘，回头看错题所在小节，把错的那几条规则重新读一遍。';
   else msg='正确率偏低，先回精讲把这一章过一遍，再回来重考一次。';
@@ -3468,7 +3483,9 @@ function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(
 function impParse(txt){
   txt=(txt||'').trim();
   if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
-  if(txt.charAt(0)==='{'){try{var o0=JSON.parse(txt);return {o:o0};}catch(e){return {e:'这段不是完整的 JSON，可能复制时被截断了。'};}}
+  if(txt.charAt(0)==='{'){try{var o0=JSON.parse(txt);}catch(e){return {e:'这段不是完整的 JSON，可能复制时被截断了。'};}
+    if(!o0||typeof o0!=='object'||Object.prototype.toString.call(o0)==='[object Array]'||!o0.stats)return {e:'这段 JSON 里没有学习记录，不像本应用的进度文件，导入会清空现有进度，已拦下。'};
+    return {o:o0};}
   if(txt.indexOf(IMPPRE)!==0)return {e:'格式不对：进度文本要以 '+IMPPRE+' 开头。'};
   try{var o=JSON.parse(txt.slice(IMPPRE.length));}catch(e){return {e:'内容解析失败，多半是复制不完整（末尾少了括号）。'};}
   if(!o||typeof o!=='object'||!o.stats)return {e:'这段数据里没有学习记录，不像本应用的进度文件。'};
