@@ -87,10 +87,25 @@ html.dark .hero{box-shadow:0 12px 32px -20px rgba(0,0,0,.95)}
 html.dark .tabbar{box-shadow:0 -6px 20px -14px rgba(0,0,0,.9)}
 html.dark .navchips .chip{background:#16232b;border-color:#24323c;color:#b9cdd9}
 html.dark .hd .v{border-color:#2a3944}
+html.dark .opt{background:#0e181f;border-color:#22323c}
+html.dark .opt.right{background:#0d2a1c;border-color:#1f7a4d}
+html.dark .opt.wrong{background:#2a1214;border-color:#8a2b2b}
+html.dark .expl{background:#0f1a21;border-color:#1e2c36}
+html.dark .chips .chip{background:#16232b;border-color:#24323c;color:#b9cdd9}
+html.dark .tag{background:#16232b;color:#a8c0cf}
+html.dark input,html.dark textarea,html.dark select{background:#0f1a21;color:var(--ink);border-color:#22323c}
+html.dark mark{background:#5a4a12;color:#fff}
+html.dark .note{color:#7f97a8}
 @media (prefers-reduced-motion:reduce){#app.sw>*{animation:none}}
 /* v51 空态插画 + 打印 */
 .empty::before{content:'';display:block;width:54px;height:54px;margin:0 auto 10px;opacity:.45;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%230e7490' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='9' y='11' width='30' height='26' rx='4'/%3E%3Cpath d='M16 21h16M16 28h9'/%3E%3C/svg%3E") center/contain no-repeat}
 @media print{
+  @page{size:A4;margin:14mm 12mm}
+  body{font-size:11pt;line-height:1.5}
+  .hd h1{font-size:15pt}
+  .card{padding:9px 11px;margin-bottom:8px}
+  .note,.tip,.tiny.muted{display:none!important}
+  mark{background:#fff3bf;color:#000}
   .tabbar,#thm,.back,.btn,.kbdhint,.navchips{display:none!important}
   body{background:#fff;color:#000}
   #app{max-width:none;padding:0}
@@ -1070,7 +1085,7 @@ function vHome(){
   var _dl=daysLeft();
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
   h+='<div class="grid2"><button class="btn ghost" data-mode="mix">刷 10 道题</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
-  h+='<div class="chips navchips" style="margin-top:11px"><button class="chip" data-go="#/dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19v-8M12 19V5M19 19v-5"/></svg>看板</button><button class="chip" data-go="#/week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M10 8h9M10 12h9M10 16h6"/></svg>本周账本</button><button class="chip" data-go="#/predict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.4"/></svg>估分</button><button class="chip" data-go="#/report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3.6" width="14" height="16.8" rx="2"/><path d="M8.6 9h6.8M8.6 13h6.8M8.6 17h4"/></svg>本周报告</button><button class="chip" data-go="#/cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="6.4" width="12.8" height="14" rx="2"/><path d="M7.2 6.4V4.2h11.4V15"/></svg>记忆卡</button>'+( _dl>0&&_dl<=30?'<button class="chip" data-go="#/sprint" style="border-color:#0e7490;color:#0e7490">⏳ 冲刺 D-'+_dl+'</button>':'')+'</div></div>';
+  h+='<div class="chips navchips" style="margin-top:11px"><button class="chip" data-go="#/dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19v-8M12 19V5M19 19v-5"/></svg>看板</button><button class="chip" data-go="#/week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M10 8h9M10 12h9M10 16h6"/></svg>本周账本</button><button class="chip" data-go="#/predict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.4"/></svg>估分</button><button class="chip" data-go="#/report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3.6" width="14" height="16.8" rx="2"/><path d="M8.6 9h6.8M8.6 13h6.8M8.6 17h4"/></svg>本周报告</button><button class="chip" data-go="#/cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="6.4" width="12.8" height="14" rx="2"/><path d="M7.2 6.4V4.2h11.4V15"/></svg>记忆卡</button><button class="chip" data-go="#/search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="M15.6 15.6L20 20"/></svg>搜题</button>'+( _dl>0&&_dl<=30?'<button class="chip" data-go="#/sprint" style="border-color:#0e7490;color:#0e7490">⏳ 冲刺 D-'+_dl+'</button>':'')+'</div></div>';
   var tp=topCate();
   if(tp.n>0){
     h+='<div class="card" style="padding:13px 14px;background:#fff8ed;border:1px dashed #f8c98a;margin-top:12px"><div class="sm" style="color:#8a4b09">错得最多的是 <b>'+esc(cateName(tp.k))+'</b>（'+tp.n+' 题），回去补一下对应精讲。</div><button class="btn ghost" style="width:100%;margin-top:9px" data-cate="'+tp.k+'">去练这一章</button></div>';
@@ -1397,6 +1412,7 @@ function quizPick(idx){
   var q=BANK[qi],qa=q.a;
   QZ.pick=idx;QZ.done=true;QZ.to=(idx<0);
   var okA=(Object.prototype.toString.call(qa)==='[object Array]')?((qa.length===1&&idx===qa[0])):(idx===qa);
+  try{navigator.vibrate&&navigator.vibrate(idx<0?[26,50,26]:(okA?12:[16,40,16]));}catch(e){}
   wkAdd(qi,okA);
   S.stats.ans++;lgAdd(1,okA?1:0);
   if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi);}
@@ -1831,6 +1847,54 @@ function startTimer(sec){
   },1000);
 }
 
+/* ===== v53 搜题 ===== */
+function sEscRe(t){return String(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function sHl(t,q){var e=esc(t);if(!q)return e;try{return e.replace(new RegExp('('+sEscRe(q)+')','gi'),'<mark>$1</mark>');}catch(x){return e;}}
+function sRun(q){
+  var box=document.getElementById('sres');if(!box)return;
+  q=(q||'').trim();window._sqv=q;
+  if(q.length<1){box.innerHTML='<div class="card"><div class="tiny muted">输入关键词，如：围堰、导流、灌浆、单价、验收</div></div>';return;}
+  var lq=q.toLowerCase(),hit=[],total=0;
+  for(var i=0;i<BANK.length;i++){
+    var b=BANK[i];if(!b||!b.q)continue;
+    var hay=(b.q+' '+(b.o?b.o.join(' '):'')).toLowerCase();
+    if(hay.indexOf(lq)>-1){total++;if(hit.length<40)hit.push(i);}
+  }
+  if(!total){box.innerHTML='<div class="card"><div class="tiny muted">没有匹配「'+esc(q)+'」的题目，换个词试试。</div></div>';return;}
+  var h='<div class="tiny muted" style="margin:2px 2px 8px">命中 '+total+' 题'+(total>hit.length?'，显示前 '+hit.length+' 条':'')+'</div>';
+  for(var k=0;k<hit.length;k++){
+    var qi=hit[k],b2=BANK[qi];
+    var nm=subName(b2.s||'sl'),tp=(Object.prototype.toString.call(b2.a)==='[object Array]')?'多选':'单选';
+    h+='<div class="card" data-one="'+qi+'" style="padding:11px 12px;cursor:pointer">';
+    h+='<div class="tiny muted">'+esc(nm)+' · '+tp+' · 第 '+(qi+1)+' 题</div>';
+    h+='<div style="margin:4px 0 0;font-size:14.5px;line-height:1.55">'+sHl(b2.q,q)+'</div>';
+    h+='</div>';
+  }
+  box.innerHTML=h;
+}
+function vSearch(){
+  var h='<div class="hd"><h1>搜题</h1><span class="v">'+BANK.length+' 题</span></div>';
+  h+='<div class="card" style="padding:11px 12px"><input id="sq" autocomplete="off" spellcheck="false" placeholder="输入关键词，如：围堰、导流、灌浆" value="'+esc(window._sqv||'')+'" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:15px;font-family:inherit;background:var(--card);color:var(--ink);outline:none"></div>';
+  h+='<div id="sres" style="margin-top:10px"></div>';
+  setTimeout(function(){var el=document.getElementById('sq');if(el){sRun(el.value);el.focus();}},0);
+  return h;
+}
+function startOne(qi){
+  var q=BANK[qi];if(!q)return;
+  QZ={list:[qi],i:0,pick:-1,done:false,timed:false,to:false,tl:45,right:0,streak:0,cate:classify(q),wc:0,dr:0,snap:null,varyQi:null};
+  if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
+}
+document.addEventListener('input',function(e){
+  var t=e.target;if(!t||t.id!=='sq')return;
+  clearTimeout(window._sqT);
+  window._sqT=setTimeout(function(){sRun(t.value);},170);
+});
+document.addEventListener('click',function(e){
+  var w=e.target&&e.target.closest?e.target.closest('[data-one]'):null;
+  if(!w)return;var qi=parseInt(w.getAttribute('data-one'),10);
+  if(!isNaN(qi)){e.preventDefault();startOne(qi);}
+});
+
 /* ============ 路由 ============ */
 var _lastV='';
 function render(){
@@ -1847,6 +1911,7 @@ function render(){
   else if(v==='tpl')html=vTpl();
   else if(v==='fill')html=vFill();
   else if(v==='card')html=vCard();
+  else if(v==='search')html=vSearch();
   else if(v==='sprint')html=vSprint();
   else if(v==='dash')html=vDash();
   else if(v==='cards')html=vFCards();
@@ -3107,8 +3172,19 @@ document.addEventListener('change',function(e){
 
 /* ===== 数据修正：答案数组降维（v28 修复致命判分 bug） ===== */
 
+function prewarm(){
+  try{
+    var t=document.createElement('div');t.style.cssText='position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+    document.body.appendChild(t);
+    try{t.innerHTML=vQuiz();}catch(e){}
+    try{t.innerHTML=vDash();}catch(e){}
+    try{t.innerHTML=vWrong();}catch(e){}
+    document.body.removeChild(t);
+  }catch(e){}
+}
 function __boot(){try{__initData();}catch(e){document.getElementById('app').innerHTML='<div class="card"><b>题库载入失败</b><div class="tiny muted" style="margin-top:6px">'+(e&&e.message?e.message:'未知错误')+'</div></div>';return;}
   render();
+  try{ if(window.requestIdleCallback){requestIdleCallback(prewarm,{timeout:1500});}else{setTimeout(prewarm,350);} }catch(e){}
 }
 if(document.readyState==='complete'){setTimeout(__boot,0);}
 else{window.addEventListener('load',function(){setTimeout(__boot,0);});}
