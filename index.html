@@ -1969,6 +1969,12 @@ function vCase(){
   var cats={},order=[];
   for(var i=0;i<CASES.length;i++){var k=caseCate(CASES[i]);if(!cats[k]){cats[k]=0;order.push(k);}cats[k]++;}
   var h='<div class="hd"><h1>案例训练</h1><span class="v">'+CASES.length+' 道</span></div>';
+  var timed=0,sumT=0,sumS=0;
+  for(var i2=0;i2<CASES.length;i2++){var cc=CASES[i2],rr=(S.cw||{})[cc.id];if(rr&&rr.secs){timed++;sumT+=rr.secs;sumS+=cwSuggest(cc);}}
+  if(timed){
+    var am=Math.round(sumT/timed/60*10)/10,sm2=Math.round(sumS/timed),okc=am<=sm2*1.25;
+    h+='<div class="card" style="padding:11px 13px"><div class="sm">案例节奏：已计时 <b>'+timed+'</b> 题 · 平均 <b>'+am+'</b> 分钟/题 · 建议 <b>'+sm2+'</b> 分钟/题 <span style="color:'+(okc?'#0f766e':'#b45309')+';font-weight:600">'+(okc?'节奏正常':'偏慢')+'</span></div><div class="tiny muted" style="margin-top:4px">实务卷 4 小时做 5 道案例，含读题每道约 40 分钟。平时比考试慢 20% 以内都能接受；慢太多就练"先落结论、再补理由"。</div></div>';
+  }
   h+='<div class="card" style="padding:13px"><div class="sm muted">案例题不是"想出来"，是"背模板＋套背景"。点每题的「动笔批改」，把你写的答案提交上去，系统按评分点逐条判——漏哪条一眼看见，补哪条清楚。</div></div>';
   h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">答题模板速查</b><div class="tiny muted">12 类题型的"定性—依据—处理"骨架</div></div><button class="btn ghost" data-go="#/tpl">打开</button></div><div style="margin-top:9px"><button class="btn ghost" style="width:100%;padding:7px;font-size:12px" data-go="#/fill">模板填空练习（36 空）</button></div></div>';
   h+='<div style="margin-bottom:12px"><span class="chip '+(CF.cate===''?'on':'')+'" data-cf="">全部 '+CASES.length+'</span>';
@@ -1980,7 +1986,8 @@ function vCase(){
     if(CF.cate&&caseCate(c)!==CF.cate)continue;
     shown++;
     var bs=S.caseBest[c.id]||0,tt=caseTotal(c);
-    h+='<div class="case-item" data-case="'+c.id+'"><b>'+esc(c.t)+'</b><div class="meta">'+esc(c.tag)+' · '+c.score.length+' 个评分点 · <span style="color:'+(bs>0?'#0e7490':'#8a9aa8')+'">最好 '+bs+'/'+tt+'</span></div></div>';
+    var rcw=(S.cw||{})[c.id],usd=(rcw&&rcw.secs)||0;
+    h+='<div class="case-item" data-case="'+c.id+'"><b>'+esc(c.t)+'</b><div class="meta">'+esc(c.tag)+' · '+c.score.length+' 个评分点 · <span style="color:'+(bs>0?'#0e7490':'#8a9aa8')+'">最好 '+bs+'/'+tt+'</span>'+(usd?' · 上次 '+fmtHMS(usd)+'/建议 '+cwSuggest(c)+' 分':' · 未计时')+'</div></div>';
     h+='<div style="margin:-8px 0 12px"><button class="btn ghost" style="padding:5px 12px;font-size:12px" data-cw="'+c.id+'">动笔批改</button></div>';
   }
   if(!shown)h+='<div class="empty">这一类暂时还没有案例</div>';
@@ -2415,6 +2422,8 @@ function renderTabs(v){
     h+='<a href="'+tabs[i][0]+'" class="'+(cur===tabs[i][3]?'on':'')+'"><span class="ic">'+tabs[i][1]+'</span>'+tabs[i][2]+'</a>';
   }
   el('tabbar').innerHTML=h;
+  if(v!=='casew'){CWR.t0=0;CWR.rid='';}
+  startCWT();
 }
 
 /* ============ 交互 ============ */
@@ -2698,6 +2707,20 @@ c26:[['合格'],['70','主要单元|主要分部'],['验收','主持'],['未评|
 /* ===== v44 关键词表随采分点细化同步重写，索引与新 score 一一对应 ===== */
 (function(){var K44={"c1": [["不可抗力"], ["顺延|工期顺延", "7天|7 天"], ["自行承担|不可索赔|不能索赔"], ["变更|发包人"], ["120万|120 万|合理利润"], ["关键线路|总时差"], ["自身原因|承包人原因|自有设备|设备故障"]], "c2": [["入仓温度|骨料|预冷"], ["温差|温度应力"], ["保温|养护"], ["振捣|漏振"], ["漏浆|和易性|配合比"], ["查清|查明|查因"], ["方案"], ["复检|重新检验|重新评定|归档|记录"]], "c3": [["5m|5米|基坑"], ["8m|8米|模板支撑"], ["100|吊装"], ["滑模|洞室|危大|危险性较大"], ["编制|方案"], ["技术负责人|审核|盖章"], ["总监|监理"], ["专家|5人|论证"], ["交底|验收|监督"]], "c4": [["23"], ["3万|3 万"], ["22.5"], ["642.5"], ["商定|监理人|承包人提出"], ["88"], ["协商|争议评审|仲裁|诉讼"], ["继续施工|不得停工|不停工"]], "c5": [["500"], ["18"], ["3%|不超过"], ["1500"], ["40", "30%|30"], ["扣回|起扣"], ["比例|进度款"]], "c6": [["15天|15 天|总时差"], ["5天|5 天"], ["关键工作"], ["10天|10 天"], ["不可索赔|不能索赔"], ["5＋10|15天|15 天"], ["不能简单叠加|不能叠加|不能简单相加|相加|取较大|分别计算"]], "c7": [["30天|30 天"], ["25天|25 天|总时差"], ["不影响"], ["压缩"], ["费用|资源|质量安全"], ["逻辑关系|平行|搭接|增加资源"], ["重新计算|重算"]], "c8": [["重要隐蔽"], ["监理组织|监理主持|监理单位"], ["共同|核定|项目法人"], ["核备"], ["阶段验收|下闸蓄水"], ["主持单位|委托"], ["安全鉴定"], ["移民|库区清理"], ["分部"]], "c9": [["查清|不放过"], ["教育"], ["措施不落实|防范措施|落实"], ["凿除"], ["高一级|提高一级|环氧|钢筋"], ["查因|查清", "方案", "归档|记录"], ["重新评定|重新检验|重新进行质量评定|质量评定"]], "c10": [["串通|围标|陪标"], ["骗取|弄虚作假|借用资质|以他人名义"], ["出借资质"], ["违法分包|转包"], ["中标无效|5‰|千分之五"], ["罚款"], ["没收|违法所得"], ["取消|停业|降级"]], "c11": [["度汛方案"], ["加固|拆除|防护"], ["论证|抢险|物资"], ["流速"], ["备料不足|准备不足|强度不足"], ["大块石|石笼|四面体"], ["抛投强度|提高强度|备料充分"], ["双戗|平抛|护底"], ["挡水|下游用水|调试|物资"]], "c12": [["清孔|沉渣"], ["泥浆|导管埋深|埋深"], ["补灌|高压喷射"], ["凿除|重新成槽"], ["孔距|压力|浆液|地质"], ["加密|补灌"], ["复检|检查孔|达标|标准"], ["取芯|钻孔取芯|芯样"]], "c13": [["监理规划"], ["未通知|自行覆盖|未参加"], ["报验|未报验"], ["口头|未书面|未记录"], ["总监|技术负责人|批准"], ["共同|签证|核备"], ["见证取样|报验"], ["通知单"], ["回复|复查|暂停施工"]], "c14": [["15天|15 天"], ["45万|45 万"], ["不可抗力|20年一遇"], ["不可索赔|不能索赔|承担"], ["固定单价|风险|不予调价"], ["情势变更|风险范围|政策"], ["28天|28 天"]], "c15": [["不具备"], ["不能组织|不予验收|整改"], ["设计|建成"], ["核定|质量监督"], ["专项验收|移民|档案"], ["决算|审计"], ["运行管理|自查"], ["预验收|委员会|鉴定|备案|移交"]], "c16": [["漏电|两级保护|二级保护"], ["架空|穿管|埋地"], ["1.2|栏杆|挡脚板"], ["安全带"], ["专项方案"], ["检验|验收|登记"], ["危大|危险性较大"], ["不需论证|不需要论证|无需论证|不需专家论证|不必论证"], ["50m|50米|专家论证"]], "c17": [["85"], ["合格"], ["主控"], ["70"], ["90|外观"], ["返工|修补"], ["重新评定|检测鉴定"]], "c18": [["含水率"], ["铺土厚度|铺厚"], ["遍数|漏压|机具"], ["弹簧土|侧向挤出|回弹"], ["晾晒|挖除"], ["掺干|换土|拌合|闷料"], ["返工|复检"], ["参数|频次|记录"]], "c19": [["55天|55 天"], ["80天|80 天"], ["关键线路|总工期"], ["25天|25 天"], ["不影响|未超"], ["费用"], ["承包人|不可索赔|不能索赔|误期"], ["压缩|赶工|重算|重新计算"]], "c20": [["1.15"], ["0.15"], ["27"], ["38.55"], ["1.9275"], ["28.6|2.288"], ["3.85"], ["规费|税金|不含"]], "c21": [["含水率"], ["弹性|不密实|干密度"], ["铺土厚度|铺厚|遍数"], ["机具|速度"], ["翻晒|晾晒"], ["掺干|石灰|换料|更换"], ["±2|最优含水率|接近"], ["不能直接加铺|不能直接铺|不可直接"], ["挖除|返工|补压"]], "c22": [["龄期"], ["温度|冷却"], ["张开度|开度|通畅"], ["缝面|清洗"], ["20天|20 天"], ["分级|压力"], ["未检查|缺|验证"], ["取芯"], ["压水|孔内电视|灌浆记录"]], "c23": [["固壁|护壁"], ["悬浮|岩屑|冷却"], ["泥皮|含砂量|比重"], ["导管埋深|拔管|脱开"], ["漏气|供应中断|塌孔|坍孔|和易性"], ["夹泥|断墙"], ["接头管|铣|切削"], ["垂直度|清孔"], ["取芯|注水|压水"]], "c24": [["同时爆破|上下|交叉"], ["松动岩块|危石|浮石"], ["器材|库房|坡脚"], ["盲炮|检查"], ["自上而下"], ["先挖后护|边挖边护|先开挖后支护"], ["交叉作业|预裂|光面"], ["专项方案|持证|警戒"], ["专人|专库"]], "c25": [["坡降|临界|渗透力"], ["细颗粒|带走|通道"], ["填筑|防渗|降水|渗径"], ["不可行|不行|不宜"], ["压力|水头|另寻"], ["反滤|导渗|降低水头"], ["反滤围井|反滤压盖|砂石"], ["截渗|加宽|渗径"], ["降水|监测|撤离"]], "c26": [["合格"], ["70"], ["主要单元|主要分部"], ["不满足|不能评优|仅合格"], ["完成|评定合格|事故"], ["资料|外观"], ["项目法人|监理单位|主持"], ["未评|没评|尚未评定|不具备"], ["补齐|缺失|重新组织"]]};for(var k in K44){KW[k]=K44[k];}})();
 var CW={id:null,res:null};
+/* ===== v45 案例计时与考试节奏 ===== */
+var CWR={t0:0,rid:'',timer:null};
+function cwSuggest(c){return Math.max(8,Math.round(caseTotal(c)*1.6));}
+function stopCWT(){if(CWR.timer){clearInterval(CWR.timer);CWR.timer=null;}}
+function startCWT(){
+  stopCWT();
+  if(!CWR.t0||CW.res)return;
+  var tick=function(){
+    var e=document.getElementById('cwclock');if(!e)return;
+    var sec=Math.round((Date.now()-CWR.t0)/1000);
+    e.textContent=fmtHMS(sec);
+  };
+  tick();CWR.timer=setInterval(tick,1000);
+}
 function kwHit(t,g){var a=g.split('|');for(var i=0;i<a.length;i++){if(a[i]&&t.indexOf(a[i])>-1)return true;}return false;}
 function gradeCase(id,txt){
   var c=null;for(var i=0;i<CASES.length;i++){if(CASES[i].id===id){c=CASES[i];}}
@@ -2731,13 +2754,16 @@ function vCaseW(id){
   if(!c)return '<div class="empty">案例不存在</div>';
   CW.id=c.id;
   var rec=(S.cw&&S.cw[c.id])||null;
-  var h='<div class="hd"><h1>动笔批改</h1><span class="v">满分 '+caseTotal(c)+'</span></div>';
+  var sug=cwSuggest(c);
+  if(!CW.res&&CWR.rid!==c.id){CWR.rid=c.id;CWR.t0=Date.now();}
+  var h='<div class="hd"><h1>动笔批改</h1><span class="v">满分 '+caseTotal(c)+' · 建议 '+sug+' 分钟</span></div>';
   h+='<div class="card"><b>'+esc(c.t)+'</b><div class="tiny muted" style="margin:4px 0 8px">'+esc(c.tag)+'</div>';
   h+='<div style="font-size:13.5px;line-height:1.85;white-space:pre-wrap">'+esc(c.bg)+'</div>';
   h+='<div style="margin-top:10px;font-size:13.5px;line-height:1.85"><b>问题</b><br>';
   for(var q=0;q<c.qs.length;q++){h+=esc(c.qs[q])+'<br>';}
   h+='</div></div>';
   if(!CW.res){
+    h+='<div class="card" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;background:#f7fbfd"><span class="tiny muted">已用时间（提交后与建议时长对照）</span><span style="font-variant-numeric:tabular-nums;font-weight:700;color:#0e7490" id="cwclock">00:00</span></div>';
     h+='<div class="card"><div class="tiny muted" style="margin-bottom:6px">按"定性—依据—处理"分条写。写不出也先写，空着的地方就是你要背的。</div>';
     h+='<textarea id="cwText" style="width:100%;min-height:180px;font-size:13.5px;line-height:1.75;padding:10px;border:1px solid #cfdde6;border-radius:8px;resize:vertical;font-family:inherit">'+esc(rec?rec.txt:'')+'</textarea>';
     h+='<button class="btn" style="width:100%;margin-top:10px;padding:11px" data-cwsub="1">提交批改</button></div>';
@@ -2745,6 +2771,12 @@ function vCaseW(id){
   }else{
     var r=CW.res;
     h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">批改结果</b><span style="color:#0e7490;font-weight:700;font-size:16px">'+r.got+' / '+r.tot+' 分</span></div>';
+    var used=(rec&&rec.secs)||0;
+    if(used){
+      var jc=used<=sug*75?'#0f766e':(used<=sug*110?'#b45309':'#b91c1c');
+      var jt=used<=sug*75?'节奏正常':(used<=sug*110?'略慢于考试节奏':'偏慢，考试会挤掉后面的题');
+      h+='<div class="tiny" style="margin-top:7px;color:'+jc+';font-weight:600">用时 '+fmtHMS(used)+' · 建议 '+sug+' 分钟 · '+jt+'</div>';
+    }
     h+='<div class="tiny muted" style="margin-top:7px;line-height:1.7">自动判定只认关键词。写对了但换了说法会被误判——下面标"未覆盖"的点，对着答案确认，确实写了就点一下改判。</div></div>';
     for(var k=0;k<r.pts.length;k++){
       var pp=r.pts[k];
@@ -2769,8 +2801,10 @@ document.addEventListener('click',function(e){
     var tx=el?el.value:'';
     if(!tx.trim()){if(el&&el.focus)el.focus();return;}
     CW.res=gradeCase(CW.id,tx);
+    var usedS=CWR.t0?Math.max(5,Math.round((Date.now()-CWR.t0)/1000)):0;
+    stopCWT();
     S.cw=S.cw||{};
-    S.cw[CW.id]={txt:tx,ts:Date.now(),got:CW.res.got,tot:CW.res.tot};
+    S.cw[CW.id]={txt:tx,ts:Date.now(),got:CW.res.got,tot:CW.res.tot,secs:usedS};
     S.caseBest=S.caseBest||{};
     if(CW.res.got>(S.caseBest[CW.id]||0)){S.caseBest[CW.id]=CW.res.got;}
     save();render();return;
@@ -2783,12 +2817,12 @@ document.addEventListener('click',function(e){
     else{pp.st='hit';}
     cwRecalc();
     S.cw=S.cw||{};
-    S.cw[CW.id]={txt:S.cw[CW.id]?S.cw[CW.id].txt:'',ts:Date.now(),got:CW.res.got,tot:CW.res.tot};
+    S.cw[CW.id]={txt:S.cw[CW.id]?S.cw[CW.id].txt:'',ts:Date.now(),got:CW.res.got,tot:CW.res.tot,secs:(S.cw[CW.id]&&S.cw[CW.id].secs)||0};
     S.caseBest=S.caseBest||{};
     if(CW.res.got>(S.caseBest[CW.id]||0)){S.caseBest[CW.id]=CW.res.got;}
     save();render();return;
   }
-  if(t.closest('[data-cwretry]')){CW.res=null;render();return;}
+  if(t.closest('[data-cwretry]')){CW.res=null;CWR.t0=Date.now();CWR.rid=CW.id;render();return;}
   if(t.closest('[data-cwback]')){CW.res=null;location.hash='#/case';render();return;}
 });
 
