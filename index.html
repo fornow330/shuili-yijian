@@ -321,7 +321,7 @@ var PLAN_LINK=[['u1'],['u1','u20'],['u2','u9'],['u2'],['u2','u10'],['u3'],['u3']
 function planDone(w){
   if(S.done[w])return true;
   var L=PLAN_LINK[w-1]||[];
-  if(!L.length)return false;
+  if(!L.length){var _wk=(S.wk&&S.wk['W'+(w<1?1:w)])||null;return !!(_wk&&(_wk.ans||0)>0);}
   for(var i=0;i<L.length;i++){if(!S.read[L[i]])return false;}
   return true;
 }
@@ -334,7 +334,7 @@ function autoSync(){
   for(var w=1;w<=PLAN.length;w++){
     if(S.done[w])continue;
     var L=PLAN_LINK[w-1]||[];
-    if(!L.length)continue;
+    if(!L.length){var _wk=(S.wk&&S.wk['W'+(w<1?1:w)])||null;if(_wk&&(_wk.ans||0)>0)S.done[w]=1;continue;}
     var ok=1;
     for(var i=0;i<L.length;i++){if(!S.read[L[i]]){ok=0;break;}}
     if(ok)S.done[w]=1;
@@ -1153,6 +1153,7 @@ function vHome(){
   h+='<div style="font-size:14px;margin-bottom:4px">实务 3h：'+esc(cur[1])+'</div><div style="font-size:14px;margin-bottom:12px">法规 2h：'+esc(cur[2])+'</div>';
   var prw=planReadCnt(Math.max(1,wn));
   if(prw.t>0){h+='<div class="tiny muted" style="margin-bottom:10px">本周精讲：'+prw.n+'/'+prw.t+' 个单元已读'+(planDone(Math.max(1,wn))?'　✅ 本周已完成':'')+'</div>';}
+  else{h+='<div class="tiny muted" style="margin-bottom:10px">本周是综合复习周：按本周答题量计完成'+(planDone(Math.max(1,wn))?'　✅ 本周已完成':'')+'</div>';}
   h+='<div class="bar"><i style="width:'+pct+'%"></i></div><div class="tiny muted" style="margin-top:6px">已完成 '+dc+'/'+PLAN.length+' 周</div></div>';
   h+='<div class="grid2"><div class="stat"><div class="n">'+S.stats.days.length+'</div><div class="t">累计学习天数</div></div><div class="stat"><div class="n">'+wrongGroupCount()+'</div><div class="t">待清错题</div></div></div>';
   h+='<div class="card" style="margin-top:12px"><b style="font-size:15px">今天做点什么？</b><div class="tiny muted" style="margin:6px 0 12px">每次 15~25 分钟，一天一到两块足够。</div>';
