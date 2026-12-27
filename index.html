@@ -775,7 +775,7 @@ function vExam(){
         var cn=e2.chap?'':'全卷';
         if(e2.chap==='law')cn='法规卷';
         else if(e2.chap){for(var q2=0;q2<CATE.length;q2++){if(CATE[q2].k===e2.chap)cn=CATE[q2].n;}}
-        h+='<div style="display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #eef3f6"><span class="tiny muted" style="flex:0 0 74px">'+esc(e2.d)+'</span><span class="tiny" style="flex:1">'+esc(cn)+'</span><div class="bar" style="flex:0 0 86px;height:6px"><i style="width:'+p2+'%"></i></div><span class="tiny" style="flex:0 0 52px;text-align:right;font-weight:700;color:'+(p2>=70?'#0f766e':'#b45309')+'">'+Math.round(e2.sc*10)/10+'/'+e2.mx+'</span></div>';
+        h+='<div style="display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #eef3f6"><span class="tiny muted" style="flex:0 0 74px">'+esc(e2.d||'—')+'</span><span class="tiny" style="flex:1">'+esc(cn)+'</span><div class="bar" style="flex:0 0 86px;height:6px"><i style="width:'+p2+'%"></i></div><span class="tiny" style="flex:0 0 52px;text-align:right;font-weight:700;color:'+(p2>=70?'#0f766e':'#b45309')+'">'+Math.round(e2.sc*10)/10+'/'+e2.mx+'</span></div>';
       }
       h+='</div>';
     }
@@ -1973,15 +1973,17 @@ function vBuild(){
   if(!pool.length){
     h+='<div class="empty">这个组合下没有可练的题。<br>换个科目，或把范围放宽到「全部」。</div>';
   }else{
-    h+='<button class="btn" style="width:100%;margin-top:14px" data-bqgo="1">开始 · 抽 '+Math.min(BQ.n,pool.length)+' 题</button>';
+    var _dn=Math.floor(+BQ.n);if(!isFinite(_dn)||_dn<1)_dn=10;
+    h+='<button class="btn" style="width:100%;margin-top:14px" data-bqgo="1">开始 · 抽 '+Math.min(_dn,pool.length)+' 题</button>';
   }
   h+='<div class="note">组卷只取单选（多选请用「多选专项」）。抽到的题照常计入正确率与记忆曲线。</div>';
   return h;
 }
 function bqStart(){
-  var pool=bqPool();if(!pool.length)return;
+  var pool=bqPool();if(!pool.length){showErrBar('这个范围里没有题目，换个范围或科目再试');return;}
   for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t;}
-  pool=pool.slice(0,Math.min(BQ.n,pool.length));
+  var _bn=Math.floor(+BQ.n);if(!isFinite(_bn)||_bn<1)_bn=10;
+  pool=pool.slice(0,Math.min(_bn,pool.length));
   QZ={list:pool,i:0,pick:-1,done:false,timed:false,to:false,tl:45,right:0,streak:0,cate:'',wc:0,dr:0,snap:null,varyQi:null};
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
 }
@@ -2102,12 +2104,34 @@ document.addEventListener('click',function(e){
 var _lastV='';
 function sanitizeLite(){
   try{
+    if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={ans:0,right:0,best:0,days:[]};
+    else{
+      S.stats.ans=+S.stats.ans||0;S.stats.right=+S.stats.right||0;S.stats.best=+S.stats.best||0;
+      if(Object.prototype.toString.call(S.stats.days)!=='[object Array]')S.stats.days=[];
+      else{S.stats.days=S.stats.days.filter(function(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);});}
+    }
     if(Object.prototype.toString.call(S.examLog)!=='[object Array]')S.examLog=[];
     S.examLog=S.examLog.filter(function(x){return x&&typeof x==='object'&&Object.prototype.toString.call(x)!=='[object Array]'&&isFinite(+x.mx)&&isFinite(+x.sc);}).slice(-40);
+    for(var el0=0;el0<S.examLog.length;el0++){var eo=S.examLog[el0];if(typeof eo.d!=='string')eo.d='';if(typeof eo.chap!=='string')eo.chap='';}
     if(S.examBest&&typeof S.examBest==='object'&&Object.prototype.toString.call(S.examBest)!=='[object Array]'){
       var ebv=+S.examBest.score,ebm=+S.examBest.mx;
       S.examBest={score:isFinite(ebv)?ebv:0,mx:isFinite(ebm)&&ebm>0?ebm:40,when:typeof S.examBest.when==='string'?S.examBest.when:''};
     }else if(S.examBest!==undefined){S.examBest=null;}
+    var lg0=S.lg||{};if(typeof lg0!=='object'||Object.prototype.toString.call(lg0)==='[object Array]')lg0={};
+    var lgOut={};for(var kd in lg0){if(!/^\d{4}-\d{2}-\d{2}$/.test(kd))continue;var v0=lg0[kd];
+      if(!v0||typeof v0!=='object'||Object.prototype.toString.call(v0)==='[object Array]')continue;
+      lgOut[kd]={ans:+v0.ans||0,right:+v0.right||0,heal:+v0.heal||0,leak:+v0.leak||0};}
+    S.lg=lgOut;
+    var wk0=S.wk||{};if(typeof wk0!=='object'||Object.prototype.toString.call(wk0)==='[object Array]')wk0={};
+    var wkOut={},wkKeys=[];for(var kw in wk0){if(/^W\d+$/.test(kw))wkKeys.push(kw);}
+    wkKeys.sort(function(a2,b2){return (+a2.slice(1))-(+b2.slice(1));});
+    if(wkKeys.length>12)wkKeys=wkKeys.slice(-12);
+    for(var wi=0;wi<wkKeys.length;wi++){var wv0=wk0[wkKeys[wi]];
+      if(!wv0||typeof wv0!=='object'||Object.prototype.toString.call(wv0)==='[object Array]')continue;
+      var cat0=(wv0.cat&&typeof wv0.cat==='object'&&Object.prototype.toString.call(wv0.cat)!=='[object Array]')?wv0.cat:{},catOut={};
+      for(var ck in cat0)catOut[ck]=+cat0[ck]||0;
+      wkOut[wkKeys[wi]]={ans:+wv0.ans||0,right:+wv0.right||0,wrong:+wv0.wrong||0,cat:catOut};}
+    S.wk=wkOut;
     var cb=S.caseBest||{};for(var k in cb){var v=+cb[k];cb[k]=isFinite(v)?v:0;}
     var cw=S.cw||{};for(var k2 in cw){var r=cw[k2];
       if(!r||typeof r!=='object'||Object.prototype.toString.call(r)==='[object Array]'){cw[k2]={txt:'',ts:0,got:0,tot:0,secs:0};continue;}
