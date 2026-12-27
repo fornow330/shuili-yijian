@@ -3367,15 +3367,24 @@ function vDash(){
 var DBT={txt:'',prev:null,arm:'',msg:'',shown:false};
 var IMPPRE='SLYJ1:';
 function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{},why:S.why||{},fav:S.fav||{}});}
+function looksLikeState(o){
+  if(!o||typeof o!=='object'||Object.prototype.toString.call(o)==='[object Array]')return false;
+  if(o.stats&&typeof o.stats==='object')return true;
+  var ks=['done','read','wrong','srs','lg','fav','why','cw','wk','examLog','caseBest','sp','bad','game','curSub'];
+  for(var i=0;i<ks.length;i++){var v=o[ks[i]];if(v&&typeof v==='object')return true;}
+  return false;
+}
 function impParse(txt){
   txt=(txt||'').trim();
   if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
   if(txt.charAt(0)==='{'){try{var o0=JSON.parse(txt);}catch(e){return {e:'这段不是完整的 JSON，可能复制时被截断了。'};}
-    if(!o0||typeof o0!=='object'||Object.prototype.toString.call(o0)==='[object Array]'||!o0.stats)return {e:'这段 JSON 里没有学习记录，不像本应用的进度文件，导入会清空现有进度，已拦下。'};
+    if(!looksLikeState(o0))return {e:'这段 JSON 里没有学习记录，不像本应用的进度文件，导入会清空现有进度，已拦下。'};
+    if(!(o0.stats&&typeof o0.stats==='object'))o0.stats={ans:0,right:0,best:0,days:[]};
     return {o:o0};}
   if(txt.indexOf(IMPPRE)!==0)return {e:'格式不对：进度文本要以 '+IMPPRE+' 开头。'};
   try{var o=JSON.parse(txt.slice(IMPPRE.length));}catch(e){return {e:'内容解析失败，多半是复制不完整（末尾少了括号）。'};}
-  if(!o||typeof o!=='object'||!o.stats)return {e:'这段数据里没有学习记录，不像本应用的进度文件。'};
+  if(!looksLikeState(o))return {e:'这段数据里没有学习记录，不像本应用的进度文件。'};
+  if(!(o.stats&&typeof o.stats==='object'))o.stats={ans:0,right:0,best:0,days:[]};
   return {o:o};
 }
 function impSummary(o){
