@@ -1230,6 +1230,18 @@ function vPlan(){
   h=_seg+h;
   return h;
 }
+var UNIT_CATE={u1:'dj',u2:'dyh',u3:'gj',u4:'tsb',u5:'hnt',u6:'zl',u7:'aq',u8:'ht',u9:'fg3',u10:'fg4',u11:'fg2',u12:'tsf',u13:'df',u14:'sz',u15:'jsg',u16:'gl2',u17:'zj',u18:'jd',u19:'ztb',u20:'cjx'};
+function cateTotalN(ck){
+  if(!ck)return 0;
+  var cm=cateMap(),n=0,seen={};
+  for(var i=0;i<BANK.length;i++){
+    if(cm[i]!==ck)continue;
+    var b=BANK[i];if(!b||!b.q)continue;
+    if(Object.prototype.toString.call(b.a)==='[object Array]')continue;
+    var gk=qKey(b.q);if(seen[gk])continue;seen[gk]=1;n++;
+  }
+  return n;
+}
 function vLecture(){
   var done=Object.keys(S.read).length;
   var h='<div class="hd"><h1>精讲 · '+UNITS.length+' 单元</h1><span class="v">已读 '+done+'/'+UNITS.length+'</span></div>';
@@ -1254,7 +1266,9 @@ function vUnit(id){
     if(p.trap)h+='<div class="trap">⚠️ '+esc(p.trap)+'</div>';
     h+='</div></div>';
   }
-  h+='<button class="btn" style="width:100%" data-go="#/quiz">读完，去做题 →</button>';
+  var _uc=UNIT_CATE[u.id]||'',_cn=_uc?cateName(_uc):'',_tn=_uc?cateTotalN(_uc):0;
+  if(_uc&&_tn>0){h+='<button class="btn" style="width:100%" data-cate="'+esc(_uc)+'">读完，练「'+esc(_cn)+'」这一章（'+_tn+' 题）→</button>';}
+  else{h+='<button class="btn" style="width:100%" data-go="#/quiz">读完，去做题 →</button>';}
   h+='<div style="height:10px"></div><button class="btn line" style="width:100%" data-read="'+u.id+'">'+(S.read[u.id]?'已标记读过 ✅':'标记为已读')+'</button>';
   return h;
 }
@@ -3393,7 +3407,7 @@ function mergeState(inc){
   S.bad=S.bad||{g3:[]};S.bad.g3=(S.bad.g3||[]).concat((inc.bad&&inc.bad.g3)||[]).filter(function(x,i3,arr){return arr.indexOf(x)===i3;});
   S.examLog=(S.examLog||[]).concat(inc.examLog||[]);
   if(S.examLog.length>40)S.examLog=S.examLog.slice(-40);
-  if(inc.examBest){var eb=inc.examBest,cb=S.examBest;var ebMx=eb.mx||40,cbMx=(cb&&cb.mx)||40;if(!cb||(ebMx===cbMx&&(eb.score||0)>(cb.score||0))){S.examBest={score:eb.score||0,mx:ebMx};}}
+  if(inc.examBest){var eb=inc.examBest,cb=S.examBest;var ebMx=eb.mx||40,cbMx=(cb&&cb.mx)||40;if(!cb||(ebMx===cbMx&&(eb.score||0)>(cb.score||0))){S.examBest={score:eb.score||0,mx:ebMx,when:eb.when||''};}}
   S.cw=S.cw||{};for(var k6 in (inc.cw||{})){if(!S.cw[k6])S.cw[k6]=inc.cw[k6];}
   S.wk=S.wk||{};for(var k7 in (inc.wk||{})){var a7=S.wk[k7],b7=inc.wk[k7];if(!a7){S.wk[k7]=b7;}else{a7.ans=Math.max(a7.ans||0,b7.ans||0);a7.right=Math.max(a7.right||0,b7.right||0);a7.wrong=Math.max(a7.wrong||0,b7.wrong||0);a7.cat=a7.cat||{};for(var c7 in (b7.cat||{})){a7.cat[c7]=Math.max(a7.cat[c7]||0,b7.cat[c7]||0);}}}
 }
