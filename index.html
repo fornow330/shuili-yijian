@@ -2905,6 +2905,7 @@ function vSprint(){
   h+='<div class="card" style="padding:13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9">';
   if(dl>30){h+='<b>距考试还有 '+dl+' 天</b>，冲刺清单在 D-30 自动生效。现在可以提前看结构、先跑一遍预演——每天 1 小时，到点直接照着做。';}
   else if(dl>0){h+='<b>D-'+dl+'，今天是第 '+(31-dl)+' 天。</b>照当天那张卡做就行，做完点右边的圈打勾。';}
+  else if(dl===0){h+='<b>今天就是考试日。</b>清单已走完，进考场前把这 30 张卡快速翻一遍就看重点，别开新题。';}
   else {h+='考试日已过，清单留作下一轮复盘的底稿。';}
   h+='</div><div class="bar" style="margin-top:10px"><i style="width:'+Math.round(done/SPRINT.length*100)+'%"></i></div></div>';
   for(var i=0;i<SPRINT.length;i++){
@@ -2995,7 +2996,7 @@ function caseRate(){
     if(!m)continue;
     if(b===undefined||b===null)continue;
     if(!b&&!(S.caseCk||{})[c.id])continue;
-    sum+=(b/m);done++;
+    sum+=Math.max(0,Math.min(1,(+b||0)/m));done++;
   }
   return {r:done?sum/done:0,done:done,n:CASES.length};
 }
@@ -3005,7 +3006,7 @@ function vPredict(){
   var p=ab.p;
   var obj=40*p;
   var useCase=cr.done>0;
-  var cRate=useCase?Math.max(cr.r,0.15):p*0.82;
+  var cRate=Math.min(1,useCase?Math.max(cr.r,0.15):p*0.82);
   var cse=120*cRate;
   var sl=obj+cse, slLine=96;
   var fg=130*p, fgLine=78;
