@@ -227,6 +227,14 @@ function ensureS(){
   if(Object.prototype.toString.call(S.bad.g3)!=='[object Array]')S.bad.g3=[];
   if(!S.wrong||typeof S.wrong!=='object'||Object.prototype.toString.call(S.wrong)==='[object Array]')S.wrong={};
   for(var q in S.wrong){var w=S.wrong[q];if(!w||typeof w!=='object'){S.wrong[q]={n:0};continue;}if(typeof w.n!=='number'||!isFinite(w.n))w.n=0;}
+  for(var sk in S.srs){
+    var rr=S.srs[sk];
+    if(!rr||typeof rr!=='object'){delete S.srs[sk];continue;}
+    if(typeof rr.S!=='number'||!isFinite(rr.S)||rr.S<=0)rr.S=1;
+    if(typeof rr.D!=='number'||!isFinite(rr.D))rr.D=5;
+    if(typeof rr.lv!=='number'||!isFinite(rr.lv))rr.lv=0;
+    if(typeof rr.due!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(rr.due))rr.due='';
+  }
   if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={};
   ['ans','right','best'].forEach(function(k){if(typeof S.stats[k]!=='number'||!isFinite(S.stats[k]))S.stats[k]=0;});
   if(Object.prototype.toString.call(S.stats.days)!=='[object Array]')S.stats.days=[];
@@ -1422,6 +1430,12 @@ function startQuiz(mode,cate){
   }
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';render();}
 }
+function qSkip(){
+  if(!QZ.list||!QZ.list.length||QZ.done||QZ.i>=QZ.list.length)return;
+  QZ.sk=(QZ.sk||0)+1;
+  QZ.i++;
+  if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
+}
 function quizPick(idx){
   if(!QZ.list||QZ.i>=QZ.list.length||QZ.done)return;
   qTimedStop();
@@ -1511,7 +1525,7 @@ function vWrong(){
     var i=parseInt(k,10);
     if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
     rawN++;
-    var c=classify(BANK[i]),gk=qKey(BANK[i].q),due=(S.srs[k]||{}).due||t,lv=(S.srs[k]||{}).lv||0,cnt=(S.wrong[k]||{}).n||1;
+    var _r0=S.srs[k]||{},_w0=S.wrong[k]||{};var c=classify(BANK[i]),gk=qKey(BANK[i].q),due=(typeof _r0.due==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(_r0.due))?_r0.due:t,lv=Math.max(0,+_r0.lv||0),cnt=Math.max(1,+_w0.n||1);
     var G=gmap[gk];
     if(!G){G=gmap[gk]={g:gk,i:i,c:c,n:0,due:due,lv:lv,ids:[],cnt:0};all.push(G);}
     G.ids.push(i);
@@ -1547,7 +1561,7 @@ function vWrong(){
     var it=all[y];
     if(WCF&&it.c!==WCF)continue;
     var q=BANK[it.i];
-    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'　稳定度 '+Math.round(((S.srs[String(it.i)]||{}).S)||1)+' 天 · 难度 '+(((S.srs[String(it.i)]||{}).D)||5).toFixed(1)+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+((S.why||{})[String(it.i)]?'　<span class="tag" style="background:#eef6f9;color:#0b5566">'+esc(whyName(S.why[String(it.i)]))+'</span>':'')+'</div>';
+    h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'　稳定度 '+Math.round(+((S.srs[String(it.i)]||{}).S)||1)+' 天 · 难度 '+((+((S.srs[String(it.i)]||{}).D)||5)).toFixed(1)+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+((S.why||{})[String(it.i)]?'　<span class="tag" style="background:#eef6f9;color:#0b5566">'+esc(whyName(S.why[String(it.i)]))+'</span>':'')+'</div>';
     h+='<div style="font-size:14px;line-height:1.7">'+esc(q.q)+'</div>';
     h+='<div class="tiny" style="margin-top:6px;color:#0f766e">正确答案：'+esc(ansOf(q))+'</div>';
     h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1;padding:8px" data-oneq="'+it.i+'">重练这题</button><button class="btn ghost" style="flex:1;padding:8px;color:#9b2c2c" data-delg="'+esc(it.g)+'">移出这个考点</button></div></div>';
@@ -1592,7 +1606,7 @@ function vQuiz(){
   var qi=QZ.list[QZ.i];
   if(qi===undefined||!BANK[qi]){
     var pct=Math.round(QZ.right/QZ.list.length*100);
-    var h2='<div class="card" style="text-align:center;padding:26px 16px"><div class="tiny muted">'+(MQ.src==='ztd'?'这套真题做完':'本组完成')+'</div><div class="big-n" style="margin:8px 0">'+QZ.right+'/'+QZ.list.length+'</div><div class="sm muted">正确率 '+pct+'%　历史最高连对 '+S.stats.best+'</div></div>';
+    var h2='<div class="card" style="text-align:center;padding:26px 16px"><div class="tiny muted">'+(MQ.src==='ztd'?'这套真题做完':'本组完成')+'</div><div class="big-n" style="margin:8px 0">'+QZ.right+'/'+QZ.list.length+'</div><div class="sm muted">正确率 '+pct+'%　历史最高连对 '+S.stats.best+(QZ.sk?'　跳过 '+QZ.sk+' 题':'')+'</div></div>';
     if(QZ.dr&&QZ.snap){
       var healed=[],leak=[],up=0;
       for(var si2=0;si2<QZ.snap.length;si2++){
@@ -1680,6 +1694,7 @@ function vQuiz(){
     h3+='<button class="btn" style="width:100%;margin-top:12px" data-next="1">'+(QZ.i+1>=QZ.list.length?'看结果':'下一题')+'</button>';
   }else{
     h3+='<div class="tiny muted kbdhint" style="margin-top:4px">键盘：A–E 或 1–5 选答案</div>';
+    h3+='<button class="btn line" style="width:100%;margin-top:12px" data-skip="1">跳过这题（先往后，不计错）</button>';
   }
   h3+='</div>';
   return h3;
@@ -1964,9 +1979,15 @@ function bqStart(){
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
 }
 /* ===== v54 收藏夹 + 四科覆盖 ===== */
+var _SUBTOT=null;
+function subTotals(){
+  if(_SUBTOT)return _SUBTOT;
+  var t={};for(var i=0;i<BANK.length;i++){var k=BANK[i].s||'sl';t[k]=(t[k]||0)+1;}
+  if(BANK.length)_SUBTOT=t;
+  return t;
+}
 function covCard(){
-  var SUBS=['sl','fg','jj','gl'],tot={},tch={},seen={};
-  for(var i=0;i<BANK.length;i++){var k=BANK[i].s||'sl';tot[k]=(tot[k]||0)+1;}
+  var SUBS=['sl','fg','jj','gl'],tot=subTotals(),tch={},seen={};
   function mark(i2){if(isNaN(i2)||i2<0||i2>=BANK.length||seen[i2])return;seen[i2]=1;var s2=BANK[i2].s||'sl';tch[s2]=(tch[s2]||0)+1;}
   for(var kk in (S.srs||{}))mark(parseInt(kk,10));
   for(var k3 in (S.wrong||{}))mark(parseInt(k3,10));
@@ -2051,6 +2072,8 @@ document.addEventListener('click',function(e){
   if(!e.target||!e.target.closest)return;
   var uf=e.target.closest('[data-unfav]');
   if(uf){e.preventDefault();e.stopPropagation();var i0=parseInt(uf.getAttribute('data-unfav'),10);if(!isNaN(i0)){delete S.fav[i0];save();render();}return;}
+  var skp=e.target.closest('[data-skip]');
+  if(skp){e.preventDefault();qSkip();return;}
   var bq=e.target.closest('[data-bq]');
   if(bq){e.preventDefault();var spec=(bq.getAttribute('data-bq')||'').split(':');if(spec.length===2){if(spec[0]==='sub')BQ.sub=spec[1];else if(spec[0]==='scope')BQ.scope=spec[1];else if(spec[0]==='n')BQ.n=parseInt(spec[1],10)||10;}render();return;}
   var bqgo=e.target.closest('[data-bqgo]');
@@ -2443,7 +2466,7 @@ function vCaseW(id){
   var c=null;
   if(!id&&!CW.id)id=CASES[0]?CASES[0].id:'';   /* v46：从冲刺日卡等无参入口进来时默认第一题，不再显示"案例不存在" */
   for(var i=0;i<CASES.length;i++){if(CASES[i].id===(id||CW.id)){c=CASES[i];}}
-  if(!c)return '<div class="empty">案例不存在</div>';
+  if(!c)return '<div class="empty">没找到这道案例。<br><button class="btn" style="margin-top:12px;width:auto;padding:8px 18px" data-cw="'+(CASES[0]?CASES[0].id:'c1')+'">去做第一题</button></div>';
   CW.id=c.id;
   var rec=(S.cw&&S.cw[c.id])||null;
   var sug=cwSuggest(c);
@@ -2806,7 +2829,7 @@ function ansOf(q){
   return 'ABCDE'[a]+'．'+q.o[a];
 }
 function subOfCate(k){for(var i=0;i<CATE.length;i++){if(CATE[i].k===k)return CATE[i].sub||'sl';}return 'sl';}
-function ddiff(a,b){return Math.round((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/86400000);}
+function ddiff(a,b){var r=Math.round((new Date(String(a)+'T00:00:00')-new Date(String(b)+'T00:00:00'))/86400000);return isFinite(r)?r:9999;}
 function dashStreak(){
   var ds=S.stats.days||[];if(!ds.length)return 0;
   var off=(ds.indexOf(todayStr())>=0)?0:((ds.indexOf(addDays(-1))>=0)?1:-1);
@@ -3201,7 +3224,7 @@ function vDash(){
 /* ===== v27 进度导出 / 导入 ===== */
 var DBT={txt:'',prev:null,arm:'',msg:'',shown:false};
 var IMPPRE='SLYJ1:';
-function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{},why:S.why||{}});}
+function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{},why:S.why||{},fav:S.fav||{}});}
 function impParse(txt){
   txt=(txt||'').trim();
   if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
@@ -3222,6 +3245,7 @@ function impSummary(o){
 }
 function mergeState(inc){
   S.stats=S.stats||{ans:0,right:0,best:0,days:[]};
+  if(inc.fav){S.fav=S.fav||{};for(var fk in inc.fav){if(inc.fav[fk])S.fav[fk]=1;}}
   if(inc.why){S.why=S.why||{};for(var wq in inc.why){if(!S.why[wq])S.why[wq]=inc.why[wq];}}
   if(inc.lg){S.lg=S.lg||{};for(var ld in inc.lg){var a2=inc.lg[ld]||{},b2=S.lg[ld]||null;
     if(!b2){S.lg[ld]={ans:a2.ans||0,right:a2.right||0,heal:a2.heal||0,leak:a2.leak||0};}
@@ -3248,7 +3272,7 @@ function mergeState(inc){
   S.wk=S.wk||{};for(var k7 in (inc.wk||{})){var a7=S.wk[k7],b7=inc.wk[k7];if(!a7){S.wk[k7]=b7;}else{a7.ans=Math.max(a7.ans||0,b7.ans||0);a7.right=Math.max(a7.right||0,b7.right||0);a7.wrong=Math.max(a7.wrong||0,b7.wrong||0);a7.cat=a7.cat||{};for(var c7 in (b7.cat||{})){a7.cat[c7]=Math.max(a7.cat[c7]||0,b7.cat[c7]||0);}}}
 }
 function doReplace(inc){
-  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
+  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg','why','fav'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
   if(inc.exam)S.exam=inc.exam;if(inc.start)S.start=inc.start;
   ensureS();ensureSrs();
 }
