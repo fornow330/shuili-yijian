@@ -708,7 +708,7 @@ function startExam(chKey){
     pool=pool.slice(0,20);
     for(var a0=0;a0<MBANK.length;a0++){if((MBANK[a0].s||'sl')===cs0)mulPool.push(a0);}
   }
-  shuffleArr(pool);shuffleArr(mulPool);
+  pool=uniqByKey(pool);shuffleArr(pool);shuffleArr(mulPool);
   var singN=isLaw?Math.min(70,pool.length):(chKey?Math.min(10,pool.length):20);
   var mulN=isLaw?Math.min(30,mulPool.length):(chKey?Math.min(8,mulPool.length):10);
   var sing=pool.slice(0,singN),mul=mulPool.slice(0,mulN);
@@ -767,8 +767,16 @@ function finishExam(){
   var sc=0,sing=0,mul=0,nAns=0,nRight=0;
   for(var i=0;i<MK.list.length;i++){
     var it=MK.list[i];
-    if(it.t==='s'){var okS=(MK.ans[i]===BANK[it.qi].a);if(okS){sc+=1;sing++;nRight++;}wkAdd(it.qi,okS);S.stats.ans++;nAns++;if(okS)S.stats.right++;}
-    else if(it.t==='m'){var v=multiScore(MBANK[it.qi],MK.ans[i]||[]);sc+=v;mul+=v;S.stats.ans++;nAns++;if(v>=2){nRight++;S.stats.right++;}}
+    if(it.t==='s'){
+      var _a=MK.ans[i];
+      if(_a===undefined||_a===null)continue;
+      var okS=(_a===BANK[it.qi].a);if(okS){sc+=1;sing++;nRight++;}wkAdd(it.qi,okS);S.stats.ans++;nAns++;if(okS)S.stats.right++;
+    }
+    else if(it.t==='m'){
+      var _ms=MK.ans[i];
+      if(!_ms||!_ms.length)continue;
+      var v=multiScore(MBANK[it.qi],_ms);sc+=v;mul+=v;S.stats.ans++;nAns++;if(v>=2){nRight++;S.stats.right++;}
+    }
   }
   if(nAns)lgAdd(nAns,nRight);
   mkSettleAt(MK.i);
@@ -1354,6 +1362,11 @@ function vCaseOne(id){
 var QZ={list:[],i:0,pick:-1,right:0,streak:0};
 var _QKC={};
 function qKey(s){var t=String(s||'');var v=_QKC[t];if(v!==undefined)return v;v=t.replace(/[\s\u3000（）()【】、，。；：？,.;:?!"'“”‘’—\-]/g,'');_QKC[t]=v;return v;}
+function uniqByKey(pool){
+  var seen={},out=[];
+  for(var i=0;i<pool.length;i++){var qi=pool[i],b=BANK[qi];if(!b)continue;var k=qKey(b.q);if(seen[k])continue;seen[k]=1;out.push(qi);}
+  return out;
+}
 function pickN(pool,n){
   var seen={},out=[],skip=0;
   for(var i=0;i<pool.length;i++){
@@ -1401,12 +1414,12 @@ function startQuiz(mode,cate){
     pool=[oi];
   }else if(mode==='wrong'){
     for(var k in S.wrong){var ki=parseInt(k,10);if(!isNaN(ki)&&ki>=0&&ki<BANK.length)pool.push(ki);}
-    pool=shuffleArr(pool);
+    pool=uniqByKey(pool);pool=shuffleArr(pool);
     pool=pickN(pool,20);
     if(!pool.length){return;}
   }else if(mode==='cate'){
     for(var m=0;m<BANK.length;m++){if(cm[m]===cate)pool.push(m);}
-    pool=shuffleArr(pool);
+    pool=uniqByKey(pool);pool=shuffleArr(pool);
     pool=pickN(pool,10);
     if(!pool.length){return;}
   }else if(mode==='wchapter'){
@@ -1420,11 +1433,11 @@ function startQuiz(mode,cate){
       if(!du3||du3<=td)pool.push(i3);
     }
     if(!pool.length)pool=allc;
-    pool=shuffleArr(pool);
+    pool=uniqByKey(pool);pool=shuffleArr(pool);
     pool=pickN(pool,15);
     if(!pool.length){return;}
   }else if(mode==='due'){
-    pool=shuffleArr(dueList().filter(function(x){return x>=0&&x<BANK.length;}));
+    pool=uniqByKey(dueList().filter(function(x){return x>=0&&x<BANK.length;}));pool=shuffleArr(pool);
     pool=pickN(pool,10);
     if(!pool.length){return;}
   }else if(mode==='why'){
@@ -1970,7 +1983,7 @@ function bqPool(){
     if(BQ.scope==='due'&&!(r.due&&r.due<=todayStr()))continue;
     out.push(i);
   }
-  return out;
+  return uniqByKey(out);
 }
 function vBuild(){
   var pool=bqPool();
