@@ -723,6 +723,19 @@ function startExam(chKey){
   MK={on:true,chap:chKey,list:list,i:0,ans:{},endAt:Date.now()+mins*60000,timer:null,submitted:false,score:0,sing:0,mul:0,total:mins,max:maxScore,t0:Date.now(),curIdx:-1,curTs:0,spend:{},totalSec:0};
   if(location.hash==='#/exam'){render();}else{location.hash='#/exam';render();}
 }
+function syncMK(){
+  if(MK.submitted){if(S.mk){delete S.mk;save();}return;}
+  if(!MK.on)return;
+  S.mk={chap:MK.chap||'',list:MK.list,i:MK.i,ans:MK.ans||{},endAt:MK.endAt,total:MK.total,max:MK.max,t0:MK.t0,score:MK.score||0,sing:MK.sing||0,mul:MK.mul||0,spend:MK.spend||{},totalSec:MK.totalSec||0};
+  save();
+}
+function resumeMK(){
+  var p=S.mk;if(!p||!p.list||!p.list.length)return;
+  if((+p.endAt||0)-Date.now()<=0){delete S.mk;save();showErrBar('上次那份卷已经超时作废，重新开一张吧');render();return;}
+  MK={on:true,chap:p.chap||'',list:p.list,i:Math.min(Math.max(0,+p.i||0),p.list.length-1),ans:p.ans||{},endAt:+p.endAt,timer:null,submitted:false,score:+p.score||0,sing:+p.sing||0,mul:+p.mul||0,total:+p.total||240,max:+p.max||40,t0:+p.t0||Date.now(),curIdx:-1,curTs:0,spend:p.spend||{},totalSec:+p.totalSec||0};
+  render();
+}
+function dropMK(){delete S.mk;save();render();}
 function startMKTimer(){
   stopMK();
   if(!MK.on||MK.submitted)return;
@@ -750,6 +763,7 @@ function finishExam(){
   stopMK();
   if(MK.submitted)return;
   MK.submitted=true;
+  if(S.mk){delete S.mk;}
   var sc=0,sing=0,mul=0,nAns=0,nRight=0;
   for(var i=0;i<MK.list.length;i++){
     var it=MK.list[i];
@@ -773,6 +787,11 @@ function vExam(){
   if(!MK.on){
     var h='<div class="hd"><h1>全真模拟</h1><span class="v">'+esc(subName(curSub()))+'</span></div>';
     h+='<div class="card"><div style="font-size:14px;line-height:1.9">· <b>全卷</b>：20 单选（各1分）+ 10 多选（各2分）+ 5 案例，限时 240 分钟<br>· <b>单章卷</b>：该章 10 单选 + 8 多选，限时 45 分钟，适合阶段性检验<br>· 多选少选按选中项每个 0.5 分给分，错选不得分<br>· 到点自动交卷</div></div>';
+    if(S.mk&&S.mk.list&&S.mk.list.length){
+      var _lm=Math.max(0,Math.round(((S.mk.endAt||0)-Date.now())/60000));
+      var _an=Object.keys(S.mk.ans||{}).length;
+      h+='<div class="card" style="background:#fef9ec;border:1px solid #f6d38a"><b style="font-size:14px">有一份没交的卷</b><div class="tiny muted" style="margin:6px 0 10px">剩 '+_lm+' 分钟 · 已答 '+_an+'/'+S.mk.list.length+' 题　刷新或退出后不会丢</div><div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-mkresume="1">继续答题</button><button class="btn ghost" style="flex:1" data-mkdrop="1">放弃这份</button></div></div>';
+    }
     if(S.examBest&&S.examBest.score){h+='<div class="card" style="padding:12px 14px"><div class="sm">全卷历史最好：<b style="color:#0e7490;font-size:18px">'+S.examBest.score+'</b> / '+(S.examBest.mx||40)+'　<span class="tiny muted">'+esc(S.examBest.when||'')+'</span></div></div>';}
     var LG=S.examLog||[];
     if(LG.length){
@@ -2081,7 +2100,13 @@ function startOne(qi){
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
 }
 document.addEventListener('input',function(e){
-  var t=e.target;if(!t||t.id!=='sq')return;
+  var t=e.target;if(!t)return;
+  if(t.getAttribute&&t.getAttribute('data-exta')!==null&&MK.on&&!MK.submitted){
+    var ix=parseInt(t.getAttribute('data-exta'),10);
+    if(isFinite(ix)){MK.ans[ix]=t.value;syncMK();}
+    return;
+  }
+  if(t.id!=='sq')return;
   clearTimeout(window._sqT);
   window._sqT=setTimeout(function(){sRun(t.value);},170);
 });
@@ -2112,6 +2137,8 @@ document.addEventListener('click',function(e){
 var _lastV='';
 function sanitizeLite(){
   try{
+    if(S.mk!==undefined&&(!S.mk||Object.prototype.toString.call(S.mk.list)!=='[object Array]'||!S.mk.list.length))delete S.mk;
+    else if(S.mk&&S.mk.list){if(!isFinite(+S.mk.endAt))S.mk.endAt=0;else S.mk.endAt=+S.mk.endAt;if(!S.mk.ans||typeof S.mk.ans!=='object')S.mk.ans={};}
     if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={ans:0,right:0,best:0,days:[]};
     else{
       S.stats.ans=+S.stats.ans||0;S.stats.right=+S.stats.right||0;S.stats.best=+S.stats.best||0;
@@ -2151,6 +2178,7 @@ function sanitizeLite(){
 function render(){
   stopTimer();stopGT();
   sanitizeLite();
+  if(MK.on)syncMK();
   var hash=location.hash.replace(/^#\/?/,'')||'home';
   var parts=hash.split('/'),v=parts[0],id=parts[1];
   var html='';
@@ -2250,6 +2278,10 @@ document.addEventListener('click',function(e){
   if(mo){startMO(mo.getAttribute('data-mo'));return;}
   var mof=t.closest('[data-mofin]');
   if(mof){finishMO();return;}
+  var mkr=t.closest('[data-mkresume]');
+  if(mkr){resumeMK();return;}
+  var mkd=t.closest('[data-mkdrop]');
+  if(mkd){dropMK();return;}
   var exs=t.closest('[data-exstart]');
   if(exs){startExam(exs.getAttribute('data-exstart')||'');return;}
   var exch=t.closest('[data-exch]');
