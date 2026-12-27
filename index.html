@@ -1105,7 +1105,7 @@ function ensureSrs(){
   }
   if(dirty)save();
 }
-function dueList(){ensureSrs();var t=todayStr(),r=[];for(var k in S.srs){if(S.srs[k].due<=t){r.push(parseInt(k,10));}}return r;}
+function dueList(){ensureSrs();var t=todayStr(),r=[];for(var k in S.srs){var _d=S.srs[k].due;if(!(typeof _d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(_d))){r.push(parseInt(k,10));continue;}if(_d<=t)r.push(parseInt(k,10));}return r;}
 function weekKey(){var w=weekNo();return 'W'+(w<1?1:w);}
 function wkStat(k){S.wk=S.wk||{};return S.wk[k]||{ans:0,right:0,wrong:0,cat:{}};}
 function wkAdd(qi,ok){
@@ -1115,22 +1115,24 @@ function wkAdd(qi,ok){
   S.wk[k]=o;
 }
 function markWrong(i){
-  var k=String(i),e=(S.srs&&S.srs[k])||{S:FSD.S0,D:FSD.D0,lv:0};
-  var nx=fsrsNext(e,false);
+  var k=String(i),t=todayStr(),e=(S.srs&&S.srs[k])||{S:FSD.S0,D:FSD.D0,lv:0};
+  S.wrong=S.wrong||{};
   S.wrong[k]={n:((S.wrong[k]||{}).n||0)+1};
   S.srs=S.srs||{};
-  S.srs[k]={S:nx.S,D:nx.D,lv:0,due:todayStr(),last:todayStr()};
+  var same=(e.last===t);
+  var nx=same?{S:(e.S||FSD.S0),D:(e.D===undefined?FSD.D0:e.D),lv:0}:fsrsNext(e,false);
+  S.srs[k]={S:nx.S,D:nx.D,lv:0,due:t,last:t};
   save();
 }
 function markRight(i){
   var k=String(i);
   if(!S.srs||!S.srs[k])return 'new';
   var e=S.srs[k],t=todayStr();
-  if(e.last===t)return false;
-  if(e.due&&e.due>t)return false;
+  if(e.last===t){if(!(S.wrong&&S.wrong[k])||e.fix===t)return false;}
+  else if(e.due&&e.due>t)return false;
   var nx=fsrsNext(e,true);
   if(nx.S>=FSD.GRAD_S&&nx.lv>=FSD.GRAD_LV){delete S.srs[k];delete S.wrong[k];save();return 'grad';}
-  S.srs[k]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t};
+  S.srs[k]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t,fix:t};
   save();return 'up';
 }
 function parsePts(s){var m=/（(\d+)分）/.exec(s);return m?parseInt(m[1],10):1;}
