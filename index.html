@@ -688,7 +688,14 @@ var MBANK;
 var MK={on:false,list:[],i:0,ans:{},endAt:0,timer:null,submitted:false,score:0,sing:0,mul:0,total:240,t0:0,curIdx:-1,curTs:0,spend:{},totalSec:0};
 function stopMK(){if(MK.timer){clearInterval(MK.timer);MK.timer=null;}}
 function fmtHMS(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return (h>0?h+':':'')+('0'+m).slice(-2)+':'+('0'+ss).slice(-2);}
-function multiScore(q,sel){if(!sel||!sel.length)return 0;for(var i=0;i<sel.length;i++){if(q.a.indexOf(sel[i])<0)return 0;}if(sel.length===q.a.length)return 2;return 0.5*sel.length;}
+function multiScore(q,sel){
+  if(!q||!sel||!sel.length)return 0;
+  var A=q.a;
+  if(Object.prototype.toString.call(A)!=='[object Array]'||!A.length)return 0;
+  for(var i=0;i<sel.length;i++){if(A.indexOf(sel[i])<0)return 0;}
+  if(sel.length===A.length)return 2;
+  return 0.5*sel.length;
+}
 var LAW_K=['fg','ztb','ht'];
 function startExam(chKey){
   chKey=chKey||'';
@@ -1040,8 +1047,19 @@ function topCate(){var r=wrongByCate(),b='',n=0;for(var k in r){if(r[k]>n){n=r[k
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function nl2br(s){return esc(s).replace(/\n/g,'<br>');}
-function daysLeft(){var e=new Date(S.exam+'T00:00:00');var n=new Date();n.setHours(0,0,0,0);return Math.max(0,Math.round((e-n)/86400000));}
-function weekNo(){var s=new Date(S.start+'T00:00:00');var n=new Date();n.setHours(0,0,0,0);var d=Math.floor((n-s)/86400000);if(d<0)return 0;return Math.min(PLAN.length,Math.floor(d/7)+1);}
+function daysLeft(){
+  var ed=okDateStr(S.exam)?S.exam:DEF.exam;
+  var e=new Date(ed+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);
+  var d=Math.round((e-n)/86400000);
+  return isFinite(d)?Math.max(0,d):0;
+}
+function weekNo(){
+  var sd=okDateStr(S.start)?S.start:DEF.start;
+  var s=new Date(sd+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);
+  var d=Math.floor((n-s)/86400000);
+  if(!isFinite(d)||d<0)return 0;
+  return Math.min(PLAN.length,Math.floor(d/7)+1);
+}
 function wkLabel(){var w=weekNo();return w===0?'预备周':'第 '+w+' 周';}
 function punch(){var t=todayStr();if(S.stats.days.indexOf(t)<0){S.stats.days.push(t);save();}}
 /* 每日明细：ans 答题数 / right 答对 / heal 救回到期考点 / leak 答错回炉 */
@@ -2148,8 +2166,11 @@ document.addEventListener('click',function(e){
 
 /* ============ 路由 ============ */
 var _lastV='';
+function okDateStr(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(new Date(x+'T00:00:00').getTime());}
 function sanitizeLite(){
   try{
+    if(!okDateStr(S.start))S.start=DEF.start;
+    if(!okDateStr(S.exam))S.exam=DEF.exam;
     if(S.mk!==undefined&&(!S.mk||Object.prototype.toString.call(S.mk.list)!=='[object Array]'||!S.mk.list.length))delete S.mk;
     else if(S.mk&&S.mk.list){if(!isFinite(+S.mk.endAt))S.mk.endAt=0;else S.mk.endAt=+S.mk.endAt;if(!S.mk.ans||typeof S.mk.ans!=='object')S.mk.ans={};}
     if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={ans:0,right:0,best:0,days:[]};
