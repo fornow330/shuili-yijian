@@ -1557,14 +1557,21 @@ function vWrong(){
   if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
   h+='<div style="display:flex;gap:8px;margin-bottom:12px">'+(WCF?'<button class="btn" style="flex:1" data-wq="'+WCF+'">清这一章（最多 15 题）</button>':'<button class="btn ghost" style="flex:1" data-mode="wrong">整本抽 20 题练</button>')+'</div>';
   h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不推进进度——防自欺的，别绕。<br>“稳定度”是这个考点在你脑子里还能撑几天：答对一次会变长，答错会大幅回落。长到 30 天以上就算拿下了。</div></div>';
+  var _shown=0,_limited=false;
   for(var y=0;y<all.length;y++){
     var it=all[y];
     if(WCF&&it.c!==WCF)continue;
+    if(!window._wall&&_shown>=40){_limited=true;break;}
+    _shown++;
     var q=BANK[it.i];
     h+='<div class="card" style="padding:13px"><div class="tiny muted" style="margin-bottom:6px">'+esc(cateName(it.c))+'　错过 '+it.n+' 次　下次复习 '+esc(it.due)+(it.due<=t?'　<span class="tag warn">已到期</span>':'')+'　稳定度 '+Math.round(+((S.srs[String(it.i)]||{}).S)||1)+' 天 · 难度 '+((+((S.srs[String(it.i)]||{}).D)||5)).toFixed(1)+(it.cnt>1?'　共 '+it.cnt+' 道同考点变体':'')+((S.why||{})[String(it.i)]?'　<span class="tag" style="background:#eef6f9;color:#0b5566">'+esc(whyName(S.why[String(it.i)]))+'</span>':'')+'</div>';
     h+='<div style="font-size:14px;line-height:1.7">'+esc(q.q)+'</div>';
     h+='<div class="tiny" style="margin-top:6px;color:#0f766e">正确答案：'+esc(ansOf(q))+'</div>';
     h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1;padding:8px" data-oneq="'+it.i+'">重练这题</button><button class="btn ghost" style="flex:1;padding:8px;color:#9b2c2c" data-delg="'+esc(it.g)+'">移出这个考点</button></div></div>';
+  }
+  if(_limited){
+    var _visN=WCF?(catCnt[WCF]||all.length):all.length;
+    h+='<button class="btn ghost" style="width:100%;margin-bottom:12px" data-wall="1">显示全部 '+_visN+' 个考点（现在只显示前 40 个）</button>';
   }
   if(all.length){
     h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="tiny muted" style="line-height:1.9;color:#8a4b09">'+(window._cwArm?'确认清空全部 '+all.length+' 个考点的错题？清空后不能恢复，如果之前导出过进度备份，可以从“进度备份”里再导回来。':'v27 及更早版本有个判分缺陷：部分题答对了也被判错，可能让错题本混进“假错题”。要是觉得本子已经不可信，可以整体清空重来。')+'</div><button class="btn '+(window._cwArm?'':'ghost')+'" style="width:100%;margin-top:9px'+(window._cwArm?';background:#be123c':'')+'" data-clearw="1">'+(window._cwArm?'确认清空':'清空全部错题')+'</button></div>';
@@ -2072,6 +2079,8 @@ document.addEventListener('click',function(e){
   if(!e.target||!e.target.closest)return;
   var uf=e.target.closest('[data-unfav]');
   if(uf){e.preventDefault();e.stopPropagation();var i0=parseInt(uf.getAttribute('data-unfav'),10);if(!isNaN(i0)){delete S.fav[i0];save();render();}return;}
+  var wl=e.target.closest('[data-wall]');
+  if(wl){e.preventDefault();window._wall=1;render();return;}
   var skp=e.target.closest('[data-skip]');
   if(skp){e.preventDefault();qSkip();return;}
   var bq=e.target.closest('[data-bq]');
@@ -2091,8 +2100,24 @@ document.addEventListener('click',function(e){
 
 /* ============ 路由 ============ */
 var _lastV='';
+function sanitizeLite(){
+  try{
+    if(Object.prototype.toString.call(S.examLog)!=='[object Array]')S.examLog=[];
+    S.examLog=S.examLog.filter(function(x){return x&&typeof x==='object'&&Object.prototype.toString.call(x)!=='[object Array]'&&isFinite(+x.mx)&&isFinite(+x.sc);}).slice(-40);
+    if(S.examBest&&typeof S.examBest==='object'&&Object.prototype.toString.call(S.examBest)!=='[object Array]'){
+      var ebv=+S.examBest.score,ebm=+S.examBest.mx;
+      S.examBest={score:isFinite(ebv)?ebv:0,mx:isFinite(ebm)&&ebm>0?ebm:40,when:typeof S.examBest.when==='string'?S.examBest.when:''};
+    }else if(S.examBest!==undefined){S.examBest=null;}
+    var cb=S.caseBest||{};for(var k in cb){var v=+cb[k];cb[k]=isFinite(v)?v:0;}
+    var cw=S.cw||{};for(var k2 in cw){var r=cw[k2];
+      if(!r||typeof r!=='object'||Object.prototype.toString.call(r)==='[object Array]'){cw[k2]={txt:'',ts:0,got:0,tot:0,secs:0};continue;}
+      if(typeof r.txt!=='string')r.txt='';r.got=+r.got||0;r.tot=+r.tot||0;r.secs=+r.secs||0;
+    }
+  }catch(e){}
+}
 function render(){
   stopTimer();stopGT();
+  sanitizeLite();
   var hash=location.hash.replace(/^#\/?/,'')||'home';
   var parts=hash.split('/'),v=parts[0],id=parts[1];
   var html='';
@@ -3211,10 +3236,12 @@ function vDash(){
   h+='<div style="border-top:1px solid #eef3f6;margin-top:10px;padding-top:9px"><div style="font-size:13px;font-weight:700;margin-bottom:5px">模拟考轨迹</div>';
   if(!lg.length){h+='<div class="tiny muted">还没做过模拟卷。</div>';}
   for(var e2=0;e2<lg.length;e2++){
-    var it=lg[e2],rate=it.mx?Math.round(it.sc/it.mx*100):0;
+    var it=lg[e2];
+    if(!it||typeof it!=='object')continue;
+    var imx=+it.mx||0,isc=+it.sc||0,rate=imx?Math.round(isc/imx*100):0;
     h+='<div style="display:flex;align-items:center;gap:9px;padding:4px 0"><span style="font-size:11px;color:#8a9aa8;width:74px">'+esc((it.d||'').slice(5))+'</span>';
     h+='<div class="bar" style="flex:1;height:6px"><i style="width:'+rate+'%;background:'+(rate>=70?'#0f766e':'#b45309')+'"></i></div>';
-    h+='<span style="font-size:12px;font-weight:700;width:52px;text-align:right">'+it.sc+'/'+it.mx+'</span></div>';
+    h+='<span style="font-size:12px;font-weight:700;width:52px;text-align:right">'+isc+'/'+imx+'</span></div>';
   }
   h+='</div>';
   h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-go="#/data">进度备份（导出 / 导入）</button></div>';
