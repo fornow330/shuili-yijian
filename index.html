@@ -265,7 +265,15 @@ function ensureS(){
   return S;
 }
 ensureS();
-function save(){S.wk=S.wk||{};try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
+function save(){
+  S.wk=S.wk||{};
+  try{
+    var _js=JSON.stringify(S);localStorage.setItem(LS,_js);
+    if(_js.length>3*1024*1024&&!window._qw){window._qw=1;try{showErrBar('本地数据已超过 3MB，建议到「数据」页导出一份备份');}catch(e0){}}
+  }catch(e){
+    if(!window._qw){window._qw=1;try{showErrBar('本地存储写入失败（可能空间不足），请先到「数据」页导出备份');}catch(e1){}}
+  }
+}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 
 /* ============ 计划 ============ */
@@ -1014,7 +1022,7 @@ function lgDay(d){S.lg=S.lg||{};if(!S.lg[d])S.lg[d]={ans:0,right:0,heal:0,leak:0
 function lgAdd(ans,right){
   var x=lgDay(todayStr());x.ans+=ans;x.right+=right;
   var ks=Object.keys(S.lg).sort();
-  if(ks.length>70){for(var i=0;i<ks.length-60;i++)delete S.lg[ks[i]];}
+  if(ks.length>400){for(var i=0;i<ks.length-400;i++)delete S.lg[ks[i]];}
 }
 
 /* 间隔重复：简化 FSRS。每题记稳定度 S、难度 D，间隔 = S 天（1~180）；答对 S 乘 ease 并降低 D，答错 S 打回 0.15 倍并升高 D；稳定度≥30 天且连对 3 次毕业；同一考点每天只计一次 */
@@ -2121,6 +2129,7 @@ function sanitizeLite(){
     var lgOut={};for(var kd in lg0){if(!/^\d{4}-\d{2}-\d{2}$/.test(kd))continue;var v0=lg0[kd];
       if(!v0||typeof v0!=='object'||Object.prototype.toString.call(v0)==='[object Array]')continue;
       lgOut[kd]={ans:+v0.ans||0,right:+v0.right||0,heal:+v0.heal||0,leak:+v0.leak||0};}
+    var lgKeys=Object.keys(lgOut);if(lgKeys.length>400){lgKeys.sort();for(var dz=0;dz<lgKeys.length-400;dz++)delete lgOut[lgKeys[dz]];}
     S.lg=lgOut;
     var wk0=S.wk||{};if(typeof wk0!=='object'||Object.prototype.toString.call(wk0)==='[object Array]')wk0={};
     var wkOut={},wkKeys=[];for(var kw in wk0){if(/^W\d+$/.test(kw))wkKeys.push(kw);}
