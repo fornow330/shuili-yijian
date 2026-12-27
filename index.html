@@ -2734,11 +2734,34 @@ var FILL=[
  {q:'③ 优先受偿权行使期限【　】个月，自应付款之日起算',a:['18'],e:'不是 6 个月也不是 24 个月。'}]}
 ];
 var FL={res:null,vals:{}};
-function nz(s){return (s||'').replace(/[\s，。、；：""''（）()【】·]/g,'').toLowerCase();}
+function nz(s){
+  s=String(s==null?'':s);
+  s=s.replace(/[\uFF01-\uFF5E]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/\u3000/g,' ');
+  s=s.replace(/[\s，,。、；;：:""''「」“”‘’（）()【】\[\]{}·\-—_/／\\|%％~～]/g,'').toLowerCase();
+  return s;
+}
+var CNU={'零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+function _cn2n(m){
+  var i,v;
+  if(m.indexOf('百')>=0){var p0=m.split('百');v=(p0[0]?(CNU[p0[0]]||1):1)*100;var rest=p0[1]||'';if(rest){var r2=_cn2n(rest);if(!isNaN(r2))v+=r2;}return v;}
+  if(m.indexOf('十')>=0){var p1=m.split('十');var pre=p1[0]?(CNU[p1[0]]||0):1;v=pre*10+(p1[1]?(CNU[p1[1]]||0):0);return v;}
+  if(m.length===1){var d=CNU[m];return d===undefined?NaN:d;}
+  var t='';for(i=0;i<m.length;i++){var d2=CNU[m[i]];if(d2===undefined)return NaN;t+=d2;}
+  return +t;
+}
+function cnNum(s){
+  if(!s)return s;
+  if(/^[零一二两三四五六七八九十百]+$/.test(s)){var n0=_cn2n(s);return isNaN(n0)?s:String(n0);}
+  return s.replace(/[零一二两三四五六七八九十百]+/g,function(m){
+    if(m.length<2&&m.indexOf('十')<0&&m.indexOf('百')<0)return m;
+    var n=_cn2n(m);
+    return isNaN(n)?m:String(n);
+  });
+}
 function fillOk(val,ans){
-  var v=nz(val);if(!v)return false;
+  var v=cnNum(nz(val));if(!v)return false;
   for(var i=0;i<ans.length;i++){
-    var a=nz(ans[i]);if(!a)continue;
+    var a=cnNum(nz(ans[i]));if(!a)continue;
     if(v===a)return true;
     if(a.length>=3||/[^\x00-\xff]/.test(a)){if(v.indexOf(a)>-1)return true;continue;}
     // 短答案（多为单字数字/字母）：要求两侧不接数字、字母、小数点或百分号，避免「1」命中「100」
