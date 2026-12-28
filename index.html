@@ -712,6 +712,7 @@ function startExam(chKey){
     var cs0=curSub();
     for(var t=0;t<BANK.length;t++){if((BANK[t].s||'sl')===cs0)pool.push(t);}
     shuffleArr(pool);
+    pool=uniqByKey(pool);           /* v72：先去重再截 20，否则重复题干被剔后卷面不满 20 题 */
     pool=pool.slice(0,20);
     for(var a0=0;a0<MBANK.length;a0++){if((MBANK[a0].s||'sl')===cs0)mulPool.push(a0);}
   }
@@ -2623,7 +2624,7 @@ function gradeCase(id,txt){
     got+=pts*(st==='hit'?1:(st==='part'?0.5:0));
     out.push({k:k,st:st,pts:pts});
   }
-  return {got:Math.round(got*10)/10,tot:tot,pts:out};
+  return {got:Math.round(got*10)/10,tot:tot,pts:out,rid:id};
 }
 function cwRecalc(){
   if(!CW.res)return;
@@ -2639,6 +2640,8 @@ function vCaseW(id){
   if(!id&&!CW.id)id=CASES[0]?CASES[0].id:'';   /* v46：从冲刺日卡等无参入口进来时默认第一题，不再显示"案例不存在" */
   for(var i=0;i<CASES.length;i++){if(CASES[i].id===(id||CW.id)){c=CASES[i];}}
   if(!c)return '<div class="empty">没找到这道案例。<br><button class="btn" style="margin-top:12px;width:auto;padding:8px 18px" data-cw="'+(CASES[0]?CASES[0].id:'c1')+'">去做第一题</button></div>';
+  if(CW.res&&CW.res.rid!==c.id)CW.res=null;
+  if(CW.id!==c.id&&CW.res===null){CWR.t0=Date.now();CWR.rid=c.id;}
   CW.id=c.id;
   var rec=(S.cw&&S.cw[c.id])||null;
   var sug=cwSuggest(c);
@@ -2664,7 +2667,9 @@ function vCaseW(id){
       var jt=used<=sug*75?'节奏正常':(used<=sug*110?'略慢于考试节奏':'偏慢，考试会挤掉后面的题');
       h+='<div class="tiny" style="margin-top:7px;color:'+jc+';font-weight:600">用时 '+fmtHMS(used)+' · 建议 '+sug+' 分钟 · '+jt+'</div>';
     }
-    h+='<div class="tiny muted" style="margin-top:7px;line-height:1.7">自动判定只认关键词。写对了但换了说法会被误判——下面标"未覆盖"的点，对着答案确认，确实写了就点一下改判。</div></div>';
+    h+='<div class="tiny muted" style="margin-top:7px;line-height:1.7">自动判定只认关键词。写对了但换了说法会被误判——下面标"未覆盖"的点，对着答案确认，确实写了就点一下改判。</div>';
+    var _kwN=(KW[c.id]||[]).length,_scN=c.score.length;
+    if(_kwN&&_kwN<_scN)h+='<div class="tiny" style="margin-top:5px;color:#b45309;line-height:1.7">本案例有 '+(_scN-_kwN)+' 个采分点没有关键词，这几个点默认按你的自评判分，点上就能切换"未覆盖／部分／已覆盖"。</div></div>';
     for(var k=0;k<r.pts.length;k++){
       var pp=r.pts[k];
       var st=pp.st;
@@ -2701,6 +2706,8 @@ document.addEventListener('click',function(e){
     var k=parseInt(sf.getAttribute('data-cwself'),10);
     var pp=CW.res.pts[k];
     if(pp.st==='hit'){pp.st='miss';}
+    else if(pp.st==='part'){pp.st='hit';}
+    else if(pp.st==='miss'){pp.st='part';}
     else{pp.st='hit';}
     cwRecalc();
     S.cw=S.cw||{};
