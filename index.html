@@ -793,7 +793,7 @@ function finishExam(){
   S.examBest=S.examBest||{};
   if(!MK.chap&&sc>(S.examBest.score||0)){S.examBest.score=sc;S.examBest.when=todayStr();S.examBest.mx=MK.max||40;}
   S.examLog=S.examLog||[];
-  S.examLog.push({d:todayStr(),chap:MK.chap||'',sc:sc,mx:MK.max||40});
+  S.examLog.push({d:todayStr(),chap:MK.chap||'',s:curSub(),sc:sc,mx:MK.max||40});   /* v74：带上科目，法规卷与实务卷的估分不再混算 */
   if(S.examLog.length>40)S.examLog=S.examLog.slice(-40);
   save();
   render();
@@ -3051,9 +3051,13 @@ function dashStreak(){
   return n;
 }
 /* ===== 应试估分（v35） ===== */
-function predAbility(){
-  var lg=(S.examLog||[]).slice(-5);
-  if(!lg.length){var a=acc();return {p:Math.max(0,Math.min(1,a/100)),n:0,src:'全库正确率 '+a+'%'};}
+function predAbility(scope){
+  var all=(S.examLog||[]);
+  var pick=all;
+  if(scope==='fg')pick=all.filter(function(x){return x&&(x.chap==='law'||x.s==='fg');});
+  else if(scope==='sl')pick=all.filter(function(x){return x&&!x.chap&&((x.s||'sl')==='sl');});
+  var lg=pick.slice(-5);
+  if(!lg.length){var a=acc();return {p:Math.max(0,Math.min(1,a/100)),n:0,src:(scope==='fg'?'还没有法规模考，先用':'')+'全库正确率 '+a+'%'};}
   var w=0,t=0;
   for(var i=0;i<lg.length;i++){var wi=i+1,rt=lg[i].mx?(lg[i].sc/lg[i].mx):0;w+=rt*wi;t+=wi;}
   var p=t?w/t:0;
@@ -3072,14 +3076,14 @@ function caseRate(){
 }
 /* 实务 160（客观 40 + 案例 120，合格 96）；法规 130（合格 78）；经济 100（合格 60）；管理 130（合格 78） */
 function vPredict(){
-  var ab=predAbility(),cr=caseRate();
-  var p=ab.p;
+  var abSl=predAbility('sl'),abFg=predAbility('fg'),cr=caseRate();
+  var p=abSl.p,pf=abFg.p;
   var obj=40*p;
   var useCase=cr.done>0;
   var cRate=Math.min(1,useCase?Math.max(cr.r,0.15):p*0.82);
   var cse=120*cRate;
   var sl=obj+cse, slLine=96;
-  var fg=130*p, fgLine=78;
+  var fg=130*pf, fgLine=78;
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
   h+='<div class="hd"><h1>按现在的状态，能过吗</h1><span class="v">估算</span></div>';
 
@@ -3087,18 +3091,20 @@ function vPredict(){
   h+='<b>水利实务</b>　估 <b style="font-size:18px;color:'+(sl>=slLine?'#0f766e':'#be123c')+'">'+Math.round(sl)+'</b> / 160　合格线 96　'+(sl>=slLine?('多 <b>'+Math.round(sl-slLine)+'</b> 分'):('差 <b style="color:#be123c">'+Math.round(slLine-sl)+'</b> 分'))+'<br>';
   h+='<span class="tiny muted">客观 '+Math.round(obj)+'（40×'+Math.round(p*100)+'%）＋ 案例 '+Math.round(cse)+'（120×'+Math.round(cRate*100)+'%）</span><br>';
   h+='<b>水利法规</b>　估 <b style="font-size:18px;color:'+(fg>=fgLine?'#0f766e':'#be123c')+'">'+Math.round(fg)+'</b> / 130　合格线 78　'+(fg>=fgLine?('多 <b>'+Math.round(fg-fgLine)+'</b> 分'):('差 <b style="color:#be123c">'+Math.round(fgLine-fg)+'</b> 分'))+'<br>';
-  h+='<span class="tiny muted">数据来源：'+esc(ab.src)+'；案例按'+(useCase?('已动笔 '+cr.done+'/'+cr.n+' 道的得分率'):'客观能力打 82 折（没动笔过，只能推')+'。</span>';
+  h+='<span class="tiny muted">实务依据：'+esc(abSl.src)+'；法规依据：'+esc(abFg.src)+'；案例按'+(useCase?('已动笔 '+cr.done+'/'+cr.n+' 道的得分率'):'客观能力打 82 折（没动笔过，只能推')+'。</span>';
   h+='</div></div>';
 
   // 可信度
   var conf,ccol;
-  if(ab.n>=3&&cr.done>=3){conf='较高';ccol='#0f766e';}
-  else if(ab.n>=1||cr.done>=1){conf='偏低';ccol='#b45309';}
+  var _nMin=Math.min(abSl.n,abFg.n);
+  if(_nMin>=3&&cr.done>=3){conf='较高';ccol='#0f766e';}
+  else if(_nMin>=1||cr.done>=1){conf='偏低';ccol='#b45309';}
   else{conf='很低（还没有模考记录）';ccol='#be123c';}
   h+='<div class="card"><b style="font-size:15px">这个数可信吗</b><div class="sm" style="margin-top:7px;line-height:1.85">';
   h+='可信度 <b style="color:'+ccol+'">'+conf+'</b>。<br>';
   var miss=[];
-  if(ab.n<3)miss.push('模拟卷只做了 '+ab.n+' 次（建议 ≥3 次，且要按考试时长做完）');
+  if(abSl.n<3)miss.push('实务模拟卷只做了 '+abSl.n+' 次（建议 ≥3 次，且要按考试时长做完）');
+  if(abFg.n<3)miss.push('法规模拟卷只做了 '+abFg.n+' 次');
   if(cr.done<3)miss.push('案例只动笔过 '+cr.done+' 道（案例占实务 120 分，是最大不确定项）');
   if(miss.length){h+='<span class="tiny muted">'+miss.join('；')+'。</span>';}
   else{h+='<span class="tiny muted">模考和案例都有足够样本，这个估算可以当参考线。</span>';}
@@ -3114,6 +3120,41 @@ function vPredict(){
     h+='<tr'+(hi?' style="background:#f2fbfa"':'')+'><td style="padding:5px 4px;border-bottom:1px solid #f2f6f8">'+Math.round(c3*100)+'%'+(hi?' ←你在这':'')+'</td><td style="padding:5px 4px;border-bottom:1px solid #f2f6f8">'+Math.round(p3*100)+'%</td><td style="padding:5px 4px;border-bottom:1px solid #f2f6f8">96</td></tr>';
   }
   h+='</table></div><div class="tiny muted" style="margin-top:8px">案例是主观题，阅卷看关键词。写得出来比想得明白更值钱——这也是为什么必须先动笔。</div></div>';
+
+  /* ===== v74：把分差换算成「还要答对多少题」，并给出先补哪科 ===== */
+  var _g1=Math.max(0,Math.round(96-sl)),_g2=Math.max(0,Math.round(78-fg));
+  var _dl2=daysLeft();
+  h+='<div class="card"><b style="font-size:15px">差的分，等于还要答对多少题</b><div class="tiny muted" style="margin:5px 0 9px">按真实卷面分值换算：单选 1 分一题、多选 2 分一题（少选按半分算，所以这里保守按 1.5 分一题估）。</div>';
+  if(_g1<=0&&_g2<=0){
+    h+='<div class="sm" style="color:#0f766e;line-height:1.9">两科都已经在合格线上。这时候别再追求加分——把答题速度、案例书写格式、考场时间分配练稳，比再多刷 200 题更值。</div>';
+  }else{
+    h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">';
+    h+='<tr style="color:#8a9aa8"><td style="padding:5px 4px;border-bottom:1px solid #e8eef2">科目</td><td style="padding:5px 4px;border-bottom:1px solid #e8eef2">还差</td><td style="padding:5px 4px;border-bottom:1px solid #e8eef2">换算成题量</td></tr>';
+    if(_g1>0){
+      var _pt=Math.ceil(_g1/1.2),_sq=Math.ceil(_g1/1.5);
+      h+='<tr><td style="padding:6px 4px;border-bottom:1px solid #f2f6f8">水利实务</td><td style="padding:6px 4px;border-bottom:1px solid #f2f6f8;color:#be123c;font-weight:700">'+_g1+' 分</td><td style="padding:6px 4px;border-bottom:1px solid #f2f6f8;line-height:1.7">案例得分率再提 <b>'+_pt+' 个百分点</b>（120 分里约 +'+_g1+' 分，约 '+Math.max(1,Math.ceil(_g1/24))+' 道案例多拿到采分点）；<br>或者客观题多对 <b>'+_sq+' 道</b>（全部靠单选则 '+_g1+' 道）。</td></tr>';
+    }
+    if(_g2>0){
+      var _sq2=Math.ceil(_g2/1.5);
+      h+='<tr><td style="padding:6px 4px;border-bottom:1px solid #f2f6f8">水利法规</td><td style="padding:6px 4px;border-bottom:1px solid #f2f6f8;color:#be123c;font-weight:700">'+_g2+' 分</td><td style="padding:6px 4px;border-bottom:1px solid #f2f6f8;line-height:1.7">多对 <b>'+_sq2+' 道</b>（全部单选要 '+_g2+' 道，全部多选要 '+Math.ceil(_g2/2)+' 道）。</td></tr>';
+    }
+    h+='</table></div>';
+    // 先补哪科：按「差距 / 该科合格线」比
+    var _r1=_g1/96,_r2=_g2/78,_adv='';
+    if(_g1>0&&_g2>0){_adv=_r1>=_r2?'先补实务':'先补法规';}
+    else if(_g1>0){_adv='先补实务（法规已经在线上，守住就行）';}
+    else{_adv='先补法规（实务已经在线上，守住手感）';}
+    h+='<div class="sm" style="margin-top:10px;line-height:1.9"><b>这一轮的补法：'+_adv+'</b><br>';
+    if(_dl2>0){
+      function _per(g){return g>0?Math.max(0.1,Math.round(g/_dl2*10)/10):0;}
+      var _p1=_per(_g1),_p2=_per(_g2);
+      h+='<span class="tiny muted">距考试还有 '+_dl2+' 天：'+(_g1>0?('实务每天要多抠 '+_p1+' 分'):'实务守住线上不用再加分')+'；'+(_g2>0?('法规每天 '+_p2+' 分'):'法规守住线上')+'。分摊到每天很小，但缺一天就得后面三天补回来。</span>';
+    }else{
+      h+='<span class="tiny muted">考试期已过或就在今天，这套换算留给下一轮复盘用。</span>';
+    }
+    h+='</div>';
+  }
+  h+='</div>';
 
   // 短板
   var wb=wrongByCate(),arr=[];
