@@ -1071,7 +1071,9 @@ function weekNo(){
   if(!isFinite(d)||d<0)return 0;
   return Math.min(PLAN.length,Math.floor(d/7)+1);
 }
-function wkLabel(){var w=weekNo();return w===0?'预备周':'第 '+w+' 周';}
+function planOver(){var sd=okDateStr(S.start)?S.start:DEF.start;var d=Math.floor((new Date(todayStr()+'T00:00:00')-new Date(sd+'T00:00:00'))/86400000);return isFinite(d)&&d>=PLAN.length*7;}
+function wkLabel(){if(planOver())return '考前周';var w=weekNo();return w===0?'预备周':'第 '+w+' 周';}
+function examState(){var ed=okDateStr(S.exam)?S.exam:DEF.exam,t=todayStr();return t>ed?'past':(t===ed?'today':'future');}
 function punch(){var t=todayStr();if(S.stats.days.indexOf(t)<0){S.stats.days.push(t);save();}}
 /* 每日明细：ans 答题数 / right 答对 / heal 救回到期考点 / leak 答错回炉 */
 function lgDay(d){S.lg=S.lg||{};if(!S.lg[d])S.lg[d]={ans:0,right:0,heal:0,leak:0};return S.lg[d];}
@@ -1156,7 +1158,11 @@ function vHome(){
   var dl=daysLeft(),wn=weekNo(),cur=PLAN[Math.max(0,wn-1)];
   var dc=doneCount(),pct=Math.round(dc/PLAN.length*100);
   var h='';
-  h+='<div class="hero"><div class="lbl">距 2027 一建考试</div><div class="big">'+dl+'<span style="font-size:16px;font-weight:700"> 天</span></div><div class="row"><div>当前周<b>'+wkLabel()+'</b></div><div>总进度<b>'+pct+'%</b></div><div>正确率<b>'+acc()+'%</b></div></div><div class="ring" style="--p:'+pct+'"><i>'+pct+'%</i></div></div>';
+  var _es=examState();
+  var _big=_es==='past'?'<span style="font-size:22px">考试已过</span>':(_es==='today'?'<span style="font-size:22px">今天开考</span>':dl+'<span style="font-size:16px;font-weight:700"> 天</span>');
+  var _yr=(okDateStr(S.exam)?S.exam:DEF.exam).slice(0,4);
+  var _lbl=_es==='past'?(_yr+' 一建考试'):(_es==='today'?(_yr+' 一建考试 · 今天'):('距 '+_yr+' 一建考试'));
+  h+='<div class="hero"><div class="lbl">'+_lbl+'</div><div class="big">'+_big+'</div><div class="row"><div>当前周<b>'+wkLabel()+'</b></div><div>总进度<b>'+pct+'%</b></div><div>正确率<b>'+acc()+'%</b></div></div><div class="ring" style="--p:'+pct+'"><i>'+pct+'%</i></div></div>';
   h+='<div class="chips" style="margin:2px 0 12px">';
   for(var si=0;si<SUBJ.length;si++){h+='<span class="chip'+(curSub()===SUBJ[si].k?' on':'')+'" data-sub="'+SUBJ[si].k+'">'+SUBJ[si].n+' '+subCnt(SUBJ[si].k)+'</span>';}
   h+='</div>';
@@ -3143,14 +3149,19 @@ function vWeek(wnum){
   var td=todayStr(),cw=weekNo(),isCur=true,wn=(cw<1?1:cw);
   if(wnum!==undefined&&wnum!==''&&isFinite(+wnum)&&+wnum>=1&&+wnum<=PLAN.length){wn=Math.floor(+wnum);isCur=(wn===cw);}
   var ws;
-  if(isCur){ws=wkStartOf(td);}
-  else{var sd=okDateStr(S.start)?S.start:DEF.start,d0=new Date(sd+'T00:00:00');d0.setDate(d0.getDate()+(wn-1)*7);ws=d0.getFullYear()+'-'+('0'+(d0.getMonth()+1)).slice(-2)+'-'+('0'+d0.getDate()).slice(-2);}
+  /* v73：账本一律按「计划周」起算（S.start 起 7 天一周），与 36 周计划和 weekKey 的统计口径一致。
+     以前当前周用了自然周（周一起）起始日，S.start 不在周一时账本窗口会与计划周错开几天。 */
+  var sd=okDateStr(S.start)?S.start:DEF.start,d0=new Date(sd+'T00:00:00');
+  var _off=(wn-1);
+  if(isCur){var _dd=Math.floor((new Date(td+'T00:00:00')-d0)/86400000/7);if(isFinite(_dd)&&_dd>_off)_off=_dd;}   /* 计划走完后「本周」跟着日历走，不停在第 36 周 */
+  d0.setDate(d0.getDate()+_off*7);
+  ws=d0.getFullYear()+'-'+('0'+(d0.getMonth()+1)).slice(-2)+'-'+('0'+d0.getDate()).slice(-2);
   var cur=wkSum(ws);
   var prevS=new Date(ws+'T00:00:00');prevS.setDate(prevS.getDate()-7);
   var pv=wkSum(prevS.getFullYear()+'-'+('0'+(prevS.getMonth()+1)).slice(-2)+'-'+('0'+prevS.getDate()).slice(-2));
   var accw=cur.ans?Math.round(cur.right/cur.ans*100):0;
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
-  h+='<div class="hd"><h1>'+(isCur?'本周账本':'第 '+wn+' 周账本')+'</h1><span class="v">'+esc(ws.slice(5))+' 起</span></div>';
+  h+='<div class="hd"><h1>'+(isCur?(planOver()?'考前周账本':'本周账本'):'第 '+wn+' 周账本')+'</h1><span class="v">'+esc(ws.slice(5))+' 起</span></div>';
   h+='<div style="display:flex;align-items:center;gap:8px;margin:-4px 0 10px">';
   if(wn>1)h+='<button class="chip" data-wkgo="'+(wn-1)+'">‹ 上一周</button>';
   h+='<span class="tiny muted" style="flex:1">第 '+wn+' / '+PLAN.length+' 周 · 点击下方格可跳周</span>';
