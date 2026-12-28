@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v78 / 2026-12-28 答题状态机与断卷恢复 -->
+<!-- build: 水利一建·闯关课件 v79 / 2026-12-28 搜索索引与组卷 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2096,6 +2096,7 @@ function vBuild(){
   var ns=[10,20,40];
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
   h+='<div class="hd"><h1>自定义组卷</h1><span class="v">'+pool.length+' 题可选</span></div>';
+  h+='<div class="tiny muted" style="margin:-4px 2px 10px;line-height:1.8">自定义组卷只取单选（多选请走「多选专项」或模拟卷），同一考点的多个变体只算一道。</div>';
   h+='<div class="card"><b style="font-size:14px">科目</b><div class="chips" style="margin-top:8px">';
   for(var i=0;i<subs.length;i++){
     var on=BQ.sub===subs[i][0];
@@ -2189,9 +2190,10 @@ function startStarQuiz(){
 /* ===== v53 搜题 ===== */
 function sEscRe(t){return String(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 function sHl(t,q){var e=esc(t);if(!q)return e;var toks=String(q).split(/\s+/).filter(Boolean);if(!toks.length)return e;
-  try{var re=toks.map(function(x){return '('+sEscRe(x)+')';}).join('|');return e.replace(new RegExp(re,'gi'),'<mark>$1</mark>');}catch(x){return e;}}
+  /* v79：多个关键词时以前拼成 (a)|(b)|(c)，第二个词命中会替换成 <mark>undefined</mark>（多分支捕获组 $1 为空） */
+  try{var re='('+toks.map(function(x){return sEscRe(x);}).join('|')+')';return e.replace(new RegExp(re,'gi'),'<mark>$1</mark>');}catch(x){return e;}}
 var _SEI=null;
-function seIdx(){if(_SEI)return _SEI;var a=new Array(BANK.length);for(var i=0;i<BANK.length;i++){var b=BANK[i];a[i]=(b&&b.q)?((b.q+' '+(b.o||[]).join(' ')).toLowerCase()):'';}_SEI=a;return _SEI;}
+function seIdx(){if(_SEI)return _SEI;var a=new Array(BANK.length);for(var i=0;i<BANK.length;i++){var b=BANK[i];/* v79：解析也进索引——很多考点词只写在解析里，以前搜不到 */a[i]=(b&&b.q)?((b.q+' '+(b.o||[]).join(' ')+' '+(b.e||'')).toLowerCase()):'';}_SEI=a;return _SEI;}
 function sRun(q,more){
   var box=document.getElementById('sres');if(!box)return;
   q=(q||'').trim();window._sqv=q;
@@ -2203,7 +2205,8 @@ function sRun(q,more){
     if(all){total++;hit.push(i);}
   }
   if(!total){box.innerHTML='<div class="card"><div class="tiny muted">没有匹配「'+esc(q)+'」的题目，换个词试试。</div></div>';window._sN=0;return;}
-  var LIM=40,show=Math.min(hit.length,more?Math.min(400,((window._sN||LIM)+LIM)):Math.min(LIM,hit.length));window._sN=show;
+  var LIM=40,CAP=400;
+  var show=Math.min(hit.length,more?Math.min(CAP,((window._sN||LIM)+LIM)):Math.min(LIM,hit.length));window._sN=show;
   var h='<div class="tiny muted" style="margin:2px 2px 8px">命中 '+total+' 题'+(total>show?'，已显示 '+show+' 条':'')+'</div>';
   for(var k=0;k<show;k++){
     var qi=hit[k],b2=BANK[qi];
@@ -2211,9 +2214,21 @@ function sRun(q,more){
     h+='<div class="card" data-one="'+qi+'" style="padding:11px 12px;cursor:pointer">';
     h+='<div class="tiny muted">'+esc(nm)+' · '+tp+' · 第 '+(qi+1)+' 题</div>';
     h+='<div style="margin:4px 0 0;font-size:14.5px;line-height:1.55">'+sHl(b2.q,q)+'</div>';
+    /* v79：只命中解析、题干里没有这个词时，把那段解析摘出来，否则用户会疑惑「这题哪匹配了」 */
+    var _qhi=false;for(var _tq=0;_tq<toks.length;_tq++){if(String(b2.q).toLowerCase().indexOf(toks[_tq])>-1){_qhi=true;break;}}
+    if(!_qhi&&b2.e){
+      var _low=String(b2.e).toLowerCase(),_pos=-1;
+      for(var _tq2=0;_tq2<toks.length;_tq2++){var _p3=_low.indexOf(toks[_tq2]);if(_p3>-1&&(_pos<0||_p3<_pos))_pos=_p3;}
+      var _st=Math.max(0,_pos-16),_sn2=String(b2.e).slice(_st,_st+72);
+      h+='<div class="tiny muted" style="margin-top:5px;line-height:1.7;color:#0b5566">解析'+(_st>0?'（前文略）':'')+'：'+sHl(_sn2,q)+(String(b2.e).length>_st+72?'…':'')+'</div>';
+    }
     h+='</div>';
   }
-  if(total>show)h+='<button class="btn ghost" style="width:100%;margin:8px 0" data-smore="1">再显示 '+LIM+' 条（还有 '+(total-show)+'）</button>';
+  if(total>show){
+    /* v79：以前到 400 条后按钮还在，点了没反应（死按钮） */
+    if(show>=CAP)h+='<div class="tiny muted" style="text-align:center;margin:10px 0;line-height:1.8">已显示前 '+CAP+' 条，还有 '+(total-show)+' 条没列出。<br>加一个词缩小范围更快，比如「围堰 拆除」。</div>';
+    else h+='<button class="btn ghost" style="width:100%;margin:8px 0" data-smore="1">再显示 '+Math.min(LIM,total-show)+' 条（还有 '+(total-show)+'）</button>';
+  }
   box.innerHTML=h;
 }
 function vSearch(){
