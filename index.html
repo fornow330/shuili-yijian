@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v80 / 2026-12-28 题目分类归位 -->
+<!-- build: 水利一建·闯关课件 v81 / 2026-12-28 真题错题簿 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -215,7 +215,7 @@ h1,h2,h3,h4{margin:0}
 var LS='slyj_v01';
 /* v77：无痕模式／隐私设置会把 localStorage 直接封死，写入全部丢——先探一次，能救就当场告诉用户 */
 var STORE_OK=(function(){try{var k='__slyj_probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
-var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},caseCk:{},caseBest:{},fav:{},stats:{ans:0,right:0,best:0,days:[]}};
+var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},stats:{ans:0,right:0,best:0,days:[]}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
 function ensureS(){
@@ -1670,6 +1670,42 @@ function countWrongCate(ck){
   }
   return n;
 }
+/* v81：真题错题簿。以前真题答错只记进周账，错题本、复习、回练都碰不到它。 */
+function ztwList(){
+  var r=[];S.ztw=S.ztw||{};
+  for(var k in S.ztw){
+    var i=parseInt(k,10);
+    if(!isFinite(i)||i<0||i>=ZTD.length||!ZTD[i])continue;
+    var w=S.ztw[k]||{};
+    r.push({i:i,n:Math.max(1,+w.n||1),last:w.last||''});
+  }
+  r.sort(function(a,b){return (b.n-a.n)||(a.last<b.last?1:a.last>b.last?-1:0);});
+  return r;
+}
+function ztwCard(){
+  var L=ztwList();
+  if(!L.length)return '';
+  var h='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px"><b class="sm">真题错题 '+L.length+' 题</b><button class="chip" style="margin:0'+(window._zwArm?';background:#be123c;color:#fff':'')+'" data-ztwc="1">'+(window._zwArm?'确认清空':'清空')+'</button></div>';
+  h+='<div class="tiny muted" style="margin-bottom:8px">历年真题里做错的题单独记在这里，答对一次就自动移出。</div>';
+  var show=Math.min(L.length,5);
+  for(var i=0;i<show;i++){
+    var it=L[i],z=ZTD[it.i];
+    h+='<div class="tiny" style="padding:6px 0;border-top:1px solid var(--line);line-height:1.7"><span class="tag">'+z.y+' 年 '+esc(subName(z.s))+'</span> '+esc(String(z.q).slice(0,42))+'　<span class="muted">错过 '+it.n+' 次</span></div>';
+  }
+  if(L.length>show)h+='<div class="tiny muted" style="padding-top:6px">还有 '+(L.length-show)+' 题没列出</div>';
+  h+='<button class="btn" style="width:100%;margin-top:10px" data-ztw="1">练这些真题错题（最多 10 道）</button></div>';
+  return h;
+}
+function startZtWrong(){
+  var L=ztwList();
+  if(!L.length)return;
+  var ids=[];
+  for(var i=0;i<L.length;i++)ids.push(L[i].i);
+  shuffleArr(ids);
+  ids=ids.slice(0,10);
+  MQ={on:true,src:'ztd',list:ids,i:0,sel:[],res:null,right:0,ansN:0,mode:'ztw',cate:'',ztY:'错题',ztS:'',score:0,full:0};
+  if(location.hash==='#/mq')render();else location.hash='#/mq';
+}
 function vWrong(){
   ensureSrs();
   var t=todayStr(),all=[],gmap={},catCnt={},dueN=0,rawN=0;
@@ -1699,9 +1735,11 @@ function vWrong(){
   if(!all.length){
     h+='<div class="card" style="text-align:center;padding:26px 16px"><div class="sm muted">错题本是空的。答错的题会自动进来，要连续答对 '+gradNeed()+' 次左右（每次间隔逐次拉长，最后稳定到 30 天以上）才会移出。</div></div>';
     h+='<button class="btn" style="width:100%" data-mode="mix">去刷题（10 道）</button>';
+    h+=ztwCard();
     return h;
   }
   var WCF=window._wcf||'';
+   h+=ztwCard();
   h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px"><b class="sm">按章节</b>'+(WCF?'<button class="chip" style="margin:0" data-wcat="">看全部</button>':'')+'</div><div class="chips">';
   var ks=Object.keys(catCnt);ks.sort(function(a,b){return catCnt[b]-catCnt[a];});
   for(var x=0;x<ks.length;x++){h+='<span class="chip'+(WCF===ks[x]?' on':'')+'" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
@@ -1927,7 +1965,15 @@ function mqCommit(){
   var wk=weekKey(),o=S.wk[wk]||{ans:0,right:0,wrong:0,cat:{}};
   o.ans++;if(full)o.right++;else{o.wrong++;var c=qq.k||'gl';o.cat[c]=(o.cat[c]||0)+1;}
   S.wk[wk]=o;
-  if(MQ.src==='ztd'){save();render();return;}
+  if(MQ.src==='ztd'){
+     /* v81：真题做错以前只进周账（S.wk.cat），错题本里一条都没有，十年真题等于白做。
+        这里单独记一份真题错题，答对一次就自动移出。 */
+     S.ztw=S.ztw||{};
+     var zk=String(qq.zid);
+     if(!full){var zw1=S.ztw[zk]||{n:0};zw1.n=(+zw1.n||0)+1;zw1.last=t;S.ztw[zk]=zw1;}
+     else if(S.ztw[zk])delete S.ztw[zk];
+     save();render();return;
+   }
   var mi=qq.mid;
   S.srs=S.srs||{};
   var sk='m'+mi,e=S.srs[sk]||{S:FSD.S0,D:FSD.D0,lv:0},nx;
@@ -1948,8 +1994,13 @@ function vMQuiz(){
   if(MQ.on&&MQ.list.length&&MQ.i>=MQ.list.length){
     var pct=Math.round(MQ.right/MQ.list.length*100);
     h+='<div class="card" style="text-align:center;padding:26px 16px"><div class="tiny muted">本组完成</div><div class="big-n" style="margin:8px 0">'+MQ.right+' / '+MQ.list.length+'</div><div class="sm muted">全对率 '+pct+'%（少选算半分，不计入全对）</div></div>';
-    if(MQ.src==='ztd'){
+    if(MQ.src==='ztd'&&MQ.mode==='ztw'){
+      h+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:14px">真题错题</b><div class="sm muted" style="margin-top:4px">这一组结束。做错的仍留在真题错题里，做对的已经移出。</div></div>';
+      h+='<button class="btn" style="width:100%;margin-bottom:9px" data-ztw="1">再练一组真题错题</button>';
+      h+='<button class="btn line" style="width:100%" data-go="#/wrong">回错题本</button>';
+    }else if(MQ.src==='ztd'){
       h+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:14px">考场计分</b><div class="sm muted" style="margin-top:4px">单选 1 分、多选 2 分（少选 0.5/项、错选 0），本套满分 '+MQ.full+' 分，得 <b style="color:#0b5566">'+MQ.score+'</b> 分。</div></div>';
+      if(MQ.list.length>MQ.right)h+='<div class="tiny muted" style="margin:0 0 10px">本组错 '+(MQ.list.length-MQ.right)+' 题，已记进「错题本 · 真题错题」，答对一次自动移出。</div>';
       h+='<button class="btn" style="width:100%;margin-bottom:9px" data-ztp="1">重做这套</button>';
       h+='<button class="btn line" style="width:100%" data-go="#/zt">回历年真题</button>';
     }else{
@@ -2505,6 +2556,13 @@ document.addEventListener('click',function(e){
   if(md){startQuiz(md.getAttribute('data-mode'));return;}
   var cf=t.closest('[data-cf]');
   if(cf){CF.cate=cf.getAttribute('data-cf');render();return;}
+  var ztwb=t.closest('[data-ztw]');
+  if(ztwb){startZtWrong();return;}
+  var ztwc=t.closest('[data-ztwc]');
+  if(ztwc){
+    if(!window._zwArm){window._zwArm=1;render();return;}
+    window._zwArm=0;S.ztw={};save();render();return;
+  }
   var ct=t.closest('[data-cate]');
   if(ct){startQuiz('cate',ct.getAttribute('data-cate'));return;}
   var wq=t.closest('[data-wq]');
