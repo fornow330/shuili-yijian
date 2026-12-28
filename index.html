@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v77 / 2026-12-28 多标签与存储异常 -->
+<!-- build: 水利一建·闯关课件 v78 / 2026-12-28 答题状态机与断卷恢复 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -848,6 +848,11 @@ function vExam(){
   }
   if(MK.submitted)return vExamResult();
   var n=MK.list.length,it=MK.list[MK.i],h2='';
+  if(!it||(it.t==='s'&&!BANK[it.qi])||(it.t==='m'&&!(typeof MBANK!=='undefined'&&MBANK&&MBANK[it.qi]))||(it.t==='c'&&!(typeof CASES!=='undefined'&&CASES&&CASES[it.ci]))){
+    /* v78：直接把这份卷作废掉，否则 syncMK 会拿野索引把它写回存储、每次渲染都撞一次 */
+    MK.on=false;MK.submitted=false;try{stopMK();}catch(e0){}try{delete S.mk;save();}catch(e1){}
+    return '<div class="hd"><h1>模拟卷</h1><span class="v" style="border-color:#f3c6c6;color:#be123c">数据对不上</span></div><div class="card"><b style="font-size:15px">这份卷的题目找不到了</b><div class="tiny muted" style="margin:7px 0 11px;line-height:1.9">可能是更早版本留下来的备份，或者题库更新过。这份卷没法继续答，只能放弃后重新开一张。</div><button class="btn" style="width:100%" data-mkdrop="1">放弃这份卷</button></div>';
+  }
   var left0=Math.max(0,Math.round((MK.endAt-Date.now())/1000));
   var chapName='';
   if(MK.chap==='law')chapName='法规卷';
@@ -1186,6 +1191,16 @@ function doneCount(){var c=0;for(var w=1;w<=PLAN.length;w++){if(planDone(w))c++;
 function acc(){return S.stats.ans?Math.round(S.stats.right/S.stats.ans*100):0;}
 
 /* ============ 视图 ============ */
+function mkPendingBar(){
+  /* v78：没交的模拟卷以前只在「全真模拟」页里能看到，首页/看板什么都不说，容易彻底忘掉 */
+  try{
+    if(!S.mk||!S.mk.list||!S.mk.list.length)return '';
+    var lm=Math.round(((+S.mk.endAt||0)-Date.now())/60000);
+    if(!(lm>0))return '';
+    var an=Object.keys(S.mk.ans||{}).length;
+    return '<div class="card" style="padding:11px 13px;background:#fef9ec;border:1px solid #f6d38a;cursor:pointer" data-go="#/exam"><div class="sm" style="color:#8a4b09"><b>有一份模拟卷还没交</b>　剩 '+lm+' 分钟 · 已答 '+an+'/'+S.mk.list.length+' 题</div><div class="tiny muted" style="margin-top:4px">点这里接着答，到点会自动交卷。</div></div>';
+  }catch(e){return '';}
+}
 function vHome(){
   var dl=daysLeft(),wn=weekNo(),cur=PLAN[Math.max(0,wn-1)];
   var dc=doneCount(),pct=Math.round(dc/PLAN.length*100);
@@ -1195,6 +1210,7 @@ function vHome(){
   var _yr=(okDateStr(S.exam)?S.exam:DEF.exam).slice(0,4);
   var _lbl=_es==='past'?(_yr+' 一建考试'):(_es==='today'?(_yr+' 一建考试 · 今天'):('距 '+_yr+' 一建考试'));
   h+='<div class="hero"><div class="lbl">'+_lbl+'</div><div class="big">'+_big+'</div><div class="row"><div>当前周<b>'+wkLabel()+'</b></div><div>总进度<b>'+pct+'%</b></div><div>正确率<b>'+acc()+'%</b></div></div><div class="ring" style="--p:'+pct+'"><i>'+pct+'%</i></div></div>';
+  h+=mkPendingBar();
   h+='<div class="chips" style="margin:2px 0 12px">';
   for(var si=0;si<SUBJ.length;si++){h+='<span class="chip'+(curSub()===SUBJ[si].k?' on':'')+'" data-sub="'+SUBJ[si].k+'">'+SUBJ[si].n+' '+subCnt(SUBJ[si].k)+'</span>';}
   h+='</div>';
@@ -1556,8 +1572,12 @@ function startQuiz(mode,cate){
 }
 function qSkip(){
   if(!QZ.list||!QZ.list.length||QZ.done||QZ.i>=QZ.list.length)return;
+  /* v78：跳过也要重置限时时长——以前跳过后下一题沿用上一题的剩余秒数，限时刷题越跳越快 */
+  qTimedStop();
   QZ.sk=(QZ.sk||0)+1;
+  QZ.tl=QZ.timed?45:QZ.tl;
   QZ.i++;
+  QZ.pick=-1;QZ.done=false;QZ.to=false;
   if(location.hash==='#/quiz'){render();}else{location.hash='#/quiz';}
 }
 function quizPick(idx){
@@ -2257,7 +2277,23 @@ function sanitizeLite(){
     if(!okDateStr(S.start))S.start=DEF.start;
     if(!okDateStr(S.exam))S.exam=DEF.exam;
     if(S.mk!==undefined&&(!S.mk||Object.prototype.toString.call(S.mk.list)!=='[object Array]'||!S.mk.list.length))delete S.mk;
-    else if(S.mk&&S.mk.list){if(!isFinite(+S.mk.endAt))S.mk.endAt=0;else S.mk.endAt=+S.mk.endAt;if(!S.mk.ans||typeof S.mk.ans!=='object')S.mk.ans={};}
+    else if(S.mk&&S.mk.list){
+      if(!isFinite(+S.mk.endAt))S.mk.endAt=0;else S.mk.endAt=+S.mk.endAt;
+      if(!S.mk.ans||typeof S.mk.ans!=='object'||Object.prototype.toString.call(S.mk.ans)==='[object Array]')S.mk.ans={};
+      /* v78：卷面每一项都要能对上当前题库，旧备份/换版本留下的野索引一旦进渲染就会白屏 */
+      if(typeof BANK!=='undefined'&&BANK&&BANK.length){
+        var _ml=[];
+        for(var _mi=0;_mi<S.mk.list.length;_mi++){
+          var _e=S.mk.list[_mi];if(!_e||typeof _e!=='object')continue;
+          if(_e.t==='s'){if(BANK[_e.qi])_ml.push(_e);}
+          else if(_e.t==='m'){if(typeof MBANK!=='undefined'&&MBANK&&MBANK[_e.qi])_ml.push(_e);}
+          else if(_e.t==='c'){if(typeof CASES!=='undefined'&&CASES&&CASES[_e.ci])_ml.push(_e);}
+        }
+        S.mk.list=_ml;
+        if(!_ml.length){delete S.mk;}
+        else{S.mk.i=Math.min(Math.max(0,+S.mk.i||0),_ml.length-1);S.mk.max=+S.mk.max||40;}
+      }
+    }
     if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={ans:0,right:0,best:0,days:[]};
     else{
       S.stats.ans=+S.stats.ans||0;S.stats.right=+S.stats.right||0;S.stats.best=+S.stats.best||0;
@@ -2410,6 +2446,7 @@ document.addEventListener('click',function(e){
   if(exch){startExam(exch.getAttribute('data-exch')||'');return;}
   var exo=t.closest('[data-exo]');
   if(exo){if(!MK.on||MK.submitted)return;var ei=parseInt(exo.getAttribute('data-exo'),10),eit=MK.list[MK.i];
+    if(!eit)return;
     if(eit.t==='m'){var ea=MK.ans[MK.i]||[],ep=ea.indexOf(ei);if(ep>-1){ea.splice(ep,1);}else{ea.push(ei);}MK.ans[MK.i]=ea;}
     else{MK.ans[MK.i]=ei;}
     render();return;}
@@ -2466,7 +2503,10 @@ document.addEventListener('click',function(e){
     save();render();return;
   }
   var nx=t.closest('[data-next]');
-  if(nx){QZ.i++;QZ.pick=-1;QZ.done=false;QZ.to=false;QZ.tl=45;render();return;}
+  if(nx){
+    /* v78：「下一题」连点两下会一次跳过两道没看的题，加 260ms 节流 */
+    var _nw=Date.now();if(QZ._nxT&&_nw-QZ._nxT<260)return;QZ._nxT=_nw;
+    QZ.i++;QZ.pick=-1;QZ.done=false;QZ.to=false;QZ.tl=QZ.timed?45:QZ.tl;render();return;}
 });
 
 window.addEventListener('hashchange',render);
