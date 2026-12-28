@@ -2198,12 +2198,18 @@ function sRun(q,more){
   var box=document.getElementById('sres');if(!box)return;
   q=(q||'').trim();window._sqv=q;
   if(q.length<1){box.innerHTML='<div class="card"><div class="tiny muted">输入关键词，如：围堰、导流、灌浆、单价、验收<br>多个词用空格分开，会同时满足（如：围堰 导流）。</div></div>';window._sN=0;return;}
-  var toks=q.toLowerCase().split(/\s+/).filter(Boolean),idx=seIdx(),hit=[],total=0;
+  var toks=q.toLowerCase().split(/\s+/).filter(Boolean),idx=seIdx(),qHit=[],oHit=[],total=0;
   for(var i=0;i<idx.length;i++){
     var hay=idx[i];if(!hay)continue;
     var all=true;for(var t2=0;t2<toks.length;t2++){if(hay.indexOf(toks[t2])<0){all=false;break;}}
-    if(all){total++;hit.push(i);}
+    if(!all)continue;
+    total++;
+    /* v79：题干里真有关键词的排前面，只是选项/解析里带词的排后面——否则干扰项会把正题挤下去 */
+    var _iq=false,_qs=String(BANK[i].q).toLowerCase();
+    for(var t3=0;t3<toks.length;t3++){if(_qs.indexOf(toks[t3])>-1){_iq=true;break;}}
+    if(_iq)qHit.push(i);else oHit.push(i);
   }
+  var hit=qHit.concat(oHit);
   if(!total){box.innerHTML='<div class="card"><div class="tiny muted">没有匹配「'+esc(q)+'」的题目，换个词试试。</div></div>';window._sN=0;return;}
   var LIM=40,CAP=400;
   var show=Math.min(hit.length,more?Math.min(CAP,((window._sN||LIM)+LIM)):Math.min(LIM,hit.length));window._sN=show;
