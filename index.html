@@ -3623,7 +3623,7 @@ function backupTip(){
     else{t='上次备份：'+d+' 天前，太久了，现在就导一份。';c='#be123c';bg='#fff1f2';bd='#fecdd3';}
   }
   var _use='';
-  try{var _raw=localStorage.getItem(LS)||'';_use=(_raw.length*2/1024);_use=(_use<1024?Math.round(_use)+' KB':(_use/1024).toFixed(1)+' MB');}catch(e){}
+  try{var _raw=localStorage.getItem(LS)||'';_use=(_raw.length*2/1024);_use=(_use<1?'不足 1 KB':(_use<1024?Math.round(_use)+' KB':(_use/1024).toFixed(1)+' MB'));}catch(e){}
   var _st=STORE_OK?('本机存储可用'+(_use?' · 进度已用约 '+_use:'')):'本机存储<b>不可用</b>（无痕模式或被浏览器禁用），关掉页面进度就没了，答完立刻导出';
   var _sc=STORE_OK?'#33475b':'#be123c';
   return '<div class="tiny" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:'+bg+';border:1px solid '+bd+';color:'+c+';line-height:1.8">'+t+'<div style="margin-top:5px;color:'+_sc+'">'+_st+'</div></div>';
