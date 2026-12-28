@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v76 / 2026-12-28 导入导出兼容性 -->
+<!-- build: 水利一建·闯关课件 v77 / 2026-12-28 多标签与存储异常 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -213,6 +213,8 @@ h1,h2,h3,h4{margin:0}
 <script>
 /* ============ 状态 ============ */
 var LS='slyj_v01';
+/* v77：无痕模式／隐私设置会把 localStorage 直接封死，写入全部丢——先探一次，能救就当场告诉用户 */
+var STORE_OK=(function(){try{var k='__slyj_probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
 var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},caseCk:{},caseBest:{},fav:{},stats:{ans:0,right:0,best:0,days:[]}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
@@ -271,9 +273,12 @@ function save(){
   S.wk=S.wk||{};
   try{
     var _js=JSON.stringify(S);localStorage.setItem(LS,_js);
-    if(_js.length>3*1024*1024&&!window._qw){window._qw=1;try{showErrBar('本地数据已超过 3MB，建议到「数据」页导出一份备份');}catch(e0){}}
+    /* v77：体积告警以前只响一次，之后永远静默；改成每 7 天提醒一次 */
+    if(_js.length>3*1024*1024){var _td=todayStr();if(window._qws!==_td){window._qws=_td;try{showErrBar('本地数据已超过 3MB，建议到「进度备份」导出一份');}catch(e0){}}}
   }catch(e){
-    if(!window._qw){window._qw=1;try{showErrBar('本地存储写入失败（可能空间不足），请先到「数据」页导出备份');}catch(e1){}}
+    /* v77：写入失败可能是临时的（隐私模式提示、配额瞬时占用），以前失败一次就永久闭嘴，用户以为存上了 */
+    var _now=Date.now();
+    if(!window._qwt||_now-window._qwt>60000){window._qwt=_now;try{showErrBar('本地存储写入失败（空间不足或浏览器禁止保存），刚答的这题可能没存住，请到「进度备份」导出一次');}catch(e1){}}
   }
 }
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
@@ -2006,7 +2011,7 @@ function startTimer(sec){
 }
 
 /* ===== v55 自定义组卷 + 14 天曲线 + 错误兜底 ===== */
-function showErrBar(msg){
+function showErrBar(msg,keep){
   try{
     var d=document.getElementById('errbar');
     if(!d){d=document.createElement('div');d.id='errbar';
@@ -2014,7 +2019,7 @@ function showErrBar(msg){
       document.body.appendChild(d);}
     d.textContent=msg;
     clearTimeout(window._ebT);
-    window._ebT=setTimeout(function(){if(d&&d.parentNode)d.parentNode.removeChild(d);},7000);
+    if(!keep)window._ebT=setTimeout(function(){if(d&&d.parentNode)d.parentNode.removeChild(d);},7000);
   }catch(x){}
 }
 window.addEventListener('error',function(e){
@@ -2465,6 +2470,20 @@ document.addEventListener('click',function(e){
 });
 
 window.addEventListener('hashchange',render);
+/* ===== v77：两个标签页/分屏同时开时，后写的会把先写的进度整条盖掉 —— 收到对方的写入先双向合并 ===== */
+window.addEventListener('storage',function(e){
+  if(!e||e.key!==LS||!e.newValue)return;
+  try{
+    var _pr=impParse(e.newValue);
+    if(_pr.e||!looksLikeState(_pr.o))return;
+    var inc=_pr.o;
+    var mem=JSON.parse(JSON.stringify(S));
+    S=inc;ensureS();ensureSrs();sanitizeLite();
+    mergeState(mem);sanitizeLite();
+    save();render();
+    showErrBar('另一个标签页也在用，已把两边进度合并（不会互相覆盖）');
+  }catch(e2){}
+});
 /* ===== 深浅色主题 ===== */
 (function(){
   try{if(localStorage.getItem('sl_theme')==='d')document.documentElement.classList.add('dark');}catch(e){}
@@ -3580,6 +3599,8 @@ function mergeState(inc){
   S.sp=S.sp||{};for(var k5 in (inc.sp||{})){S.sp[k5]=1;}
   S.bad=S.bad||{g3:[]};S.bad.g3=(S.bad.g3||[]).concat((inc.bad&&inc.bad.g3)||[]).filter(function(x,i3,arr){return arr.indexOf(x)===i3;});
   S.examLog=(S.examLog||[]).concat(inc.examLog||[]);
+  /* v77：两边合并时同一条模考记录会出现两次，按内容去重再截断 */
+  (function(){var _sn={};S.examLog=S.examLog.filter(function(x){var k2=x.d+'|'+x.chap+'|'+x.sc+'|'+x.mx+'|'+(x.s||'')+'|'+(x.when||'');if(_sn[k2])return false;_sn[k2]=1;return true;});})();
   if(S.examLog.length>40)S.examLog=S.examLog.slice(-40);
   if(inc.examBest){var eb=inc.examBest,cb=S.examBest;var ebMx=eb.mx||40,cbMx=(cb&&cb.mx)||40;if(!cb||(ebMx===cbMx&&(eb.score||0)>(cb.score||0))){S.examBest={score:eb.score||0,mx:ebMx,when:eb.when||''};}}
   S.cw=S.cw||{};for(var k6 in (inc.cw||{})){if(!S.cw[k6])S.cw[k6]=inc.cw[k6];}
@@ -3601,7 +3622,11 @@ function backupTip(){
     else if(d<=30){t='上次备份：'+d+' 天前（建议每月一次）。';}
     else{t='上次备份：'+d+' 天前，太久了，现在就导一份。';c='#be123c';bg='#fff1f2';bd='#fecdd3';}
   }
-  return '<div class="tiny" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:'+bg+';border:1px solid '+bd+';color:'+c+';line-height:1.8">'+t+'</div>';
+  var _use='';
+  try{var _raw=localStorage.getItem(LS)||'';_use=(_raw.length*2/1024);_use=(_use<1024?Math.round(_use)+' KB':(_use/1024).toFixed(1)+' MB');}catch(e){}
+  var _st=STORE_OK?('本机存储可用'+(_use?' · 进度已用约 '+_use:'')):'本机存储<b>不可用</b>（无痕模式或被浏览器禁用），关掉页面进度就没了，答完立刻导出';
+  var _sc=STORE_OK?'#33475b':'#be123c';
+  return '<div class="tiny" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:'+bg+';border:1px solid '+bd+';color:'+c+';line-height:1.8">'+t+'<div style="margin-top:5px;color:'+_sc+'">'+_st+'</div></div>';
 }
 function vData(){
   var h='<span class="back" data-go="#/dash">‹ 返回看板</span>';
@@ -3708,7 +3733,7 @@ function prewarm(){
     document.body.removeChild(t);
   }catch(e){}
 }
-function __boot(){try{__initData();}catch(e){document.getElementById('app').innerHTML='<div class="card"><b>题库载入失败</b><div class="tiny muted" style="margin-top:6px">'+(e&&e.message?e.message:'未知错误')+'</div></div>';return;}
+function __boot(){if(!STORE_OK){try{showErrBar('这个浏览器不让存数据（无痕模式或隐私设置），进度只在本次打开期间有效——答完请到「进度备份」导出一份。',true);}catch(eb){}}try{__initData();}catch(e){document.getElementById('app').innerHTML='<div class="card"><b>题库载入失败</b><div class="tiny muted" style="margin-top:6px">'+(e&&e.message?e.message:'未知错误')+'</div></div>';return;}
   render();
   try{ if(window.requestIdleCallback){requestIdleCallback(prewarm,{timeout:1500});}else{setTimeout(prewarm,350);} }catch(e){}
 }
