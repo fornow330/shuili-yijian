@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v81 / 2026-12-28 真题错题簿 -->
+<!-- build: 水利一建·闯关课件 v82 / 2026-12-28 真题按章练 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1927,6 +1927,15 @@ function startZTPaper(y,s){
   MQ={on:true,src:'ztd',list:pool,i:0,sel:[],res:null,right:0,ansN:0,mode:'zt',cate:'',ztY:y,ztS:s,score:0,full:0};
   if(location.hash==='#/mq')render();else location.hash='#/mq';
 }
+/* v82：真题按章节练。想只练「导流与围堰」，不用再翻十套卷自己挑。 */
+function startZTByCate(c){
+  var pool=[];
+  for(var i=0;i<ZTD.length;i++){if((ZTD[i].c||'qt')===c&&ZTD[i].s===ZS.s)pool.push(i);}
+  if(!pool.length)return;
+  shuffleArr(pool);
+  MQ={on:true,src:'ztd',list:pool,i:0,sel:[],res:null,right:0,ansN:0,mode:'ztc',cate:c,ztY:'',ztS:ZS.s,score:0,full:0};
+  if(location.hash==='#/mq')render();else location.hash='#/mq';
+}
 function startMQuiz(mode,cate){
   var td=todayStr(),pool=[];
   if(mode==='wrong'){
@@ -1998,6 +2007,10 @@ function vMQuiz(){
       h+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:14px">真题错题</b><div class="sm muted" style="margin-top:4px">这一组结束。做错的仍留在真题错题里，做对的已经移出。</div></div>';
       h+='<button class="btn" style="width:100%;margin-bottom:9px" data-ztw="1">再练一组真题错题</button>';
       h+='<button class="btn line" style="width:100%" data-go="#/wrong">回错题本</button>';
+    }else if(MQ.src==='ztd'&&MQ.mode==='ztc'){
+      h+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:14px">本章真题</b><div class="sm muted" style="margin-top:4px">'+esc(cateName(MQ.cate))+' 共 '+MQ.list.length+' 题，全对 '+MQ.right+' 题。</div></div>';
+      h+='<button class="btn" style="width:100%;margin-bottom:9px" data-ztc="'+esc(MQ.cate)+'">这一章再来一组</button>';
+      h+='<button class="btn line" style="width:100%" data-go="#/zt">回历年真题</button>';
     }else if(MQ.src==='ztd'){
       h+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:14px">考场计分</b><div class="sm muted" style="margin-top:4px">单选 1 分、多选 2 分（少选 0.5/项、错选 0），本套满分 '+MQ.full+' 分，得 <b style="color:#0b5566">'+MQ.score+'</b> 分。</div></div>';
       if(MQ.list.length>MQ.right)h+='<div class="tiny muted" style="margin:0 0 10px">本组错 '+(MQ.list.length-MQ.right)+' 题，已记进「错题本 · 真题错题」，答对一次自动移出。</div>';
@@ -2556,6 +2569,8 @@ document.addEventListener('click',function(e){
   if(md){startQuiz(md.getAttribute('data-mode'));return;}
   var cf=t.closest('[data-cf]');
   if(cf){CF.cate=cf.getAttribute('data-cf');render();return;}
+  var ztc2=t.closest('[data-ztc]');
+  if(ztc2){startZTByCate(ztc2.getAttribute('data-ztc'));return;}
   var ztwb=t.closest('[data-ztw]');
   if(ztwb){startZtWrong();return;}
   var ztwc=t.closest('[data-ztwc]');
@@ -2723,7 +2738,16 @@ function vZT(){
   for(var s2=0;s2<SUBJ.length;s2++){h+='<span class="chip'+(ZS.s===SUBJ[s2].k?' on':'')+'" data-zts="'+SUBJ[s2].k+'">'+SUBJ[s2].n+'</span>';}
   h+='</div>';
   var arr=[];
-  for(var i=0;i<ZTD.length;i++){if(ZTD[i].y===ZS.y&&ZTD[i].s===ZS.s)arr.push(ZTD[i]);}
+  var zc={},zqt=0;
+   for(var zi=0;zi<ZTD.length;zi++){var zb=ZTD[zi];if(zb.s!==ZS.s)continue;var zk2=zb.c||'qt';if(zk2==='qt')zqt++;else zc[zk2]=(zc[zk2]||0)+1;}
+   var zks=Object.keys(zc);zks.sort(function(a,b){return zc[b]-zc[a];});
+   if(zks.length){
+     h+='<div class="card"><div class="tiny muted" style="margin-bottom:8px">按章节练真题（'+zks.length+' 章'+(zqt?'，另有 '+zqt+' 题没归类':'')+'）</div><div class="chips">';
+     for(var zx=0;zx<zks.length;zx++){h+='<span class="chip" data-ztc="'+zks[zx]+'">'+esc(cateName(zks[zx]))+' '+zc[zks[zx]]+'</span>';}
+     if(zqt)h+='<span class="chip" data-ztc="qt">其他 '+zqt+'</span>';
+     h+='</div></div>';
+   }
+   for(var i=0;i<ZTD.length;i++){if(ZTD[i].y===ZS.y&&ZTD[i].s===ZS.s)arr.push(ZTD[i]);}
   ZS.n=arr.length;
   h+='<div class="hd"><h1 style="font-size:16px">'+ZS.y+' 年 · '+esc(subName(ZS.s))+'</h1><span class="v">'+arr.length+' 题</span></div>';
   if(arr.length){h+='<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn ghost" style="flex:1;padding:8px" data-ztall="1">全部展开答案</button><button class="btn ghost" style="flex:1;padding:8px" data-ztall="0">全部收起</button></div>';
@@ -4450,6 +4474,12 @@ window.ZTD=NEW_ZT;
     if(pc.k==='qt')qt++;
   }
   window.__CFIX={n:n,qt:qt};
+})();
+/* v82：480 道历年真题一直只有科目没有章节，只能按年份整套刷。这里同样按题干关键词补章节。 */
+(function(){
+  var n=0;
+  for(var i=0;i<ZTD.length;i++){var z=ZTD[i];if(!z||z.c||!z.q)continue;z.c=kwPick(z.q,z.s||'sl').k;n++;}
+  window.__ZCFIX={n:n};
 })();
 (function(){
 })();
