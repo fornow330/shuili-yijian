@@ -2215,12 +2215,22 @@ function sRun(q,more){
     h+='<div class="tiny muted">'+esc(nm)+' · '+tp+' · 第 '+(qi+1)+' 题</div>';
     h+='<div style="margin:4px 0 0;font-size:14.5px;line-height:1.55">'+sHl(b2.q,q)+'</div>';
     /* v79：只命中解析、题干里没有这个词时，把那段解析摘出来，否则用户会疑惑「这题哪匹配了」 */
-    var _qhi=false;for(var _tq=0;_tq<toks.length;_tq++){if(String(b2.q).toLowerCase().indexOf(toks[_tq])>-1){_qhi=true;break;}}
-    if(!_qhi&&b2.e){
-      var _low=String(b2.e).toLowerCase(),_pos=-1;
-      for(var _tq2=0;_tq2<toks.length;_tq2++){var _p3=_low.indexOf(toks[_tq2]);if(_p3>-1&&(_pos<0||_p3<_pos))_pos=_p3;}
-      var _st=Math.max(0,_pos-16),_sn2=String(b2.e).slice(_st,_st+72);
-      h+='<div class="tiny muted" style="margin-top:5px;line-height:1.7;color:#0b5566">解析'+(_st>0?'（前文略）':'')+'：'+sHl(_sn2,q)+(String(b2.e).length>_st+72?'…':'')+'</div>';
+    var _hitIn=function(str){var _s3=String(str||'').toLowerCase();for(var _t3=0;_t3<toks.length;_t3++){if(_s3.indexOf(toks[_t3])>-1)return true;}return false;};
+    if(!_hitIn(b2.q)){
+      /* 题干里没有关键词：先看是不是选项命中（最常见），再看解析——摘错地方等于没摘 */
+      var _ohit=[];
+      for(var _oi=0;_oi<(b2.o||[]).length;_oi++){if(_hitIn(b2.o[_oi])){_ohit.push(_oi);if(_ohit.length>=2)break;}}
+      if(_ohit.length){
+        for(var _oj=0;_oj<_ohit.length;_oj++){
+          var _ox=_ohit[_oj];
+          h+='<div class="tiny" style="margin-top:5px;line-height:1.7;color:#0b5566">选项 '+'ABCDE'[_ox]+'：'+sHl(String(b2.o[_ox]).slice(0,64),q)+'</div>';
+        }
+      }else if(b2.e){
+        var _low=String(b2.e).toLowerCase(),_pos=-1;
+        for(var _tq2=0;_tq2<toks.length;_tq2++){var _p3=_low.indexOf(toks[_tq2]);if(_p3>-1&&(_pos<0||_p3<_pos))_pos=_p3;}
+        var _st=Math.max(0,_pos-16),_sn2=String(b2.e).slice(_st,_st+72);
+        h+='<div class="tiny muted" style="margin-top:5px;line-height:1.7;color:#0b5566">解析'+(_st>0?'（前文略）':'')+'：'+sHl(_sn2,q)+(String(b2.e).length>_st+72?'…':'')+'</div>';
+      }
     }
     h+='</div>';
   }
