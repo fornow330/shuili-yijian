@@ -1049,7 +1049,7 @@ function classify(q){
   return 'qt';
 }
 var CMAP=null;
-function cateMap(){if(CMAP)return CMAP;CMAP={};for(var i=0;i<BANK.length;i++){CMAP[i]=classify(BANK[i]);}return CMAP;}
+function cateMap(){if(CMAP)return CMAP;CMAP={};if(!BANK)return CMAP;for(var i=0;i<BANK.length;i++){CMAP[i]=classify(BANK[i]);}return CMAP;}
 function cateName(k){for(var i=0;i<CATE.length;i++){if(CATE[i].k===k)return CATE[i].n;}return '其他';}
 function wrongByCate(){var cm=cateMap(),r={};for(var k in S.wrong){var c=cm[k];if(c&&c!=='qt'){r[c]=(r[c]||0)+1;}}return r;}
 function topCate(){var r=wrongByCate(),b='',n=0;for(var k in r){if(r[k]>n){n=r[k];b=k;}}return {k:b,n:n};}
@@ -2263,6 +2263,9 @@ function sanitizeLite(){
   }catch(e){}
 }
 function render(){
+  /* v73：题库（JSON 块）还没装好时不要渲染任何视图——刷新/书签直接落在 #/week、#/dash 这类页面时，
+     hashchange 会在 __boot 之前触发，视图里的 cateMap() 会撞上未定义的 BANK 把首屏打成红条。 */
+  if(typeof BANK==='undefined'||!BANK||!BANK.length){return;}
   stopTimer();stopGT();
   sanitizeLite();
   if(MK.on)syncMK();
