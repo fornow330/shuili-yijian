@@ -1,3 +1,4 @@
+<!-- build: 水利一建·闯关课件 v76 / 2026-12-28 导入导出兼容性 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -217,8 +218,9 @@ var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JS
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
 function ensureS(){
   if(!S||typeof S!=='object')S=JSON.parse(JSON.stringify(DEF));
-  S.exam=typeof S.exam==='string'&&S.exam?S.exam:DEF.exam;
-  S.start=typeof S.start==='string'&&S.start?S.start:DEF.start;
+  /* v76：导入的备份可能写着非法日期（手改、旧版本占位），这里就换成默认，别等渲染时再兜 */
+  S.exam=(typeof S.exam==='string'&&okDateStr(S.exam))?S.exam:DEF.exam;
+  S.start=(typeof S.start==='string'&&okDateStr(S.start))?S.start:DEF.start;
   ['done','read','sp','caseCk','caseBest','srs','cw','wk','game','fav'].forEach(function(k){
     var v=S[k];
     if(!v||typeof v!=='object'||Object.prototype.toString.call(v)==='[object Array]')S[k]={};
@@ -3528,8 +3530,16 @@ function looksLikeState(o){
   return false;
 }
 function impParse(txt){
-  txt=(txt||'').trim();
+  var raw=(txt===null||txt===undefined)?'':String(txt);
+  /* v76：微信复制、记事本另存、某些输入法会带 BOM／零宽字符／全角空格，以前会让「以 SLYJ1: 开头」的判断失败 */
+  if(raw.length>8*1024*1024)return {e:'这段内容超过 8MB，浏览器解析会卡住。请确认选的是进度文件（几十到几百 KB），不是题库或别的文件。'};
+  var txt=raw.replace(/[\uFEFF\u200B-\u200F\u2060\u00A0]/g,' ').replace(/\u3000/g,' ').trim();
   if(!txt)return {e:'内容为空。把导出的整段文本粘进来，或直接选文件。'};
+  /* 允许前面夹带一句说明（比如「备份如下：」），从第一个 SLYJ1: 或 { 处截取 */
+  var _pi=txt.indexOf(IMPPRE),_bi=txt.indexOf('{');
+  if(_pi<0&&_bi<0)return {e:'格式不对：进度文本要以 '+IMPPRE+' 开头，或者是一个 JSON 对象。'};
+  var _st0=(_pi>=0?(_bi>=0&&_bi<_pi?_bi:_pi):_bi);
+  if(_st0>0)txt=txt.slice(_st0);
   if(txt.charAt(0)==='{'){try{var o0=JSON.parse(txt);}catch(e){return {e:'这段不是完整的 JSON，可能复制时被截断了。'};}
     if(!looksLikeState(o0))return {e:'这段 JSON 里没有学习记录，不像本应用的进度文件，导入会清空现有进度，已拦下。'};
     if(!(o0.stats&&typeof o0.stats==='object'))o0.stats={ans:0,right:0,best:0,days:[]};
@@ -3578,12 +3588,25 @@ function mergeState(inc){
 function doReplace(inc){
   ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg','why','fav'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
   if(inc.exam)S.exam=inc.exam;if(inc.start)S.start=inc.start;
-  ensureS();ensureSrs();
+  ensureS();ensureSrs();sanitizeLite();
+}
+function backupTip(){
+  /* v76：备份页一直说"每月导出一次"，却从不告诉你上次是什么时候——补一行状态 */
+  var t='',c='#0f766e',bg='#f0fdfa',bd='#99f6e4';
+  if(!S.lexp){t='还没备份过。先点下面的「下载进度文件」，文件名带今天日期，存一份到网盘。';c='#be123c';bg='#fff1f2';bd='#fecdd3';}
+  else{
+    var d=Math.floor((Date.now()-new Date(S.lexp).getTime())/86400000);
+    if(!isFinite(d)||d<0)d=0;
+    if(d===0){t='上次备份：今天。';}
+    else if(d<=30){t='上次备份：'+d+' 天前（建议每月一次）。';}
+    else{t='上次备份：'+d+' 天前，太久了，现在就导一份。';c='#be123c';bg='#fff1f2';bd='#fecdd3';}
+  }
+  return '<div class="tiny" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:'+bg+';border:1px solid '+bd+';color:'+c+';line-height:1.8">'+t+'</div>';
 }
 function vData(){
   var h='<span class="back" data-go="#/dash">‹ 返回看板</span>';
   h+='<div class="hd"><h1>进度备份</h1><span class="v">导出 / 导入</span></div>';
-  h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="sm" style="color:#8a4b09;line-height:1.9">所有记录都存在这台设备的浏览器里。<b>清缓存、换手机、换浏览器，进度就没了。</b>每月导出一次，把文件存到网盘或发给自己，是最省事的保险。</div></div>';
+  h+='<div class="card" style="padding:13px;background:#fff8ed;border:1px dashed #f8c98a"><div class="sm" style="color:#8a4b09;line-height:1.9">所有记录都存在这台设备的浏览器里。<b>清缓存、换手机、换浏览器，进度就没了。</b>每月导出一次，把文件存到网盘或发给自己，是最省事的保险。</div>'+backupTip()+'</div>';
 
   // 导出
   h+='<div class="card"><b style="font-size:15px">导出</b><div class="tiny muted" style="margin:5px 0 11px">当前：答题 '+S.stats.ans+' 道 · 错题 '+Object.keys(S.wrong||{}).length+' 道 · 学习 '+(S.stats.days||[]).length+' 天</div>';
@@ -3624,6 +3647,7 @@ function v27Click(){
     var blob=new Blob([dl],{type:'application/json'});
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+    S.lexp=new Date().toISOString();save();
     DBT.msg='已开始下载 '+fname+'，存好后记得换个地方留一份。';
   }catch(e){DBT.msg='下载失败，改用“显示文本”手动复制。';}
   render();
@@ -3637,7 +3661,7 @@ document.addEventListener('click',function(e){
     if(m==='show'){DBT.shown=true;render();return;}
     if(m==='copy'){
       var txt=exportStr();
-      try{navigator.clipboard.writeText(txt);DBT.msg='已复制到剪贴板（'+(txt.length<1024?txt.length+' 字节':(txt.length/1024).toFixed(1)+' KB')+'），粘到备忘录就行。';}
+      try{navigator.clipboard.writeText(txt);S.lexp=new Date().toISOString();save();DBT.msg='已复制到剪贴板（'+(txt.length<1024?txt.length+' 字节':(txt.length/1024).toFixed(1)+' KB')+'），粘到备忘录就行。';}
       catch(err){DBT.shown=true;DBT.msg='浏览器不允许直接复制，已展开文本框，手动全选。';}
       render();return;
     }
@@ -3652,7 +3676,7 @@ document.addEventListener('click',function(e){
       render();return;
     }
     if(a2==='replace1'){DBT.arm='replace';DBT.msg='覆盖会清掉当前进度，再点一次红色按钮确认。';render();return;}
-    if(a2==='replace2'&&DBT.pend){doReplace(DBT.pend);save();DBT.msg='已覆盖导入。';DBT.prev=null;DBT.arm='';DBT.pend=null;DBT.txt='';render();return;}
+    if(a2==='replace2'&&DBT.pend){var _os=S.start,_oe=S.exam;doReplace(DBT.pend);save();DBT.msg='已覆盖导入。'+((S.start!==_os||S.exam!==_oe)?('计划起始日／考试日随之改成 '+S.start+' / '+S.exam+'，周号和倒计时会跟着重排。'):'');DBT.prev=null;DBT.arm='';DBT.pend=null;DBT.txt='';render();return;}
     if(a2==='merge'&&DBT.pend){mergeState(DBT.pend);save();DBT.msg='已合并导入，去答一道题就会看到新数据。';DBT.prev=null;DBT.arm='';DBT.pend=null;DBT.txt='';render();return;}
   }
 });
@@ -3665,6 +3689,7 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t&&t.id==='impFile'&&t.files&&t.files[0]){
     var f=t.files[0],rd=new FileReader();
+    if(f.size>8*1024*1024){DBT.txt='';DBT.prev=null;DBT.arm='';DBT.msg='这个文件 '+Math.round(f.size/1048576)+'MB，太大了——进度文件通常几十到几百 KB，先确认选的不是题库或视频。';render();return;}
     rd.onload=function(){DBT.txt=String(rd.result||'');DBT.prev=null;DBT.arm='';DBT.msg='已读入 '+f.name+'（'+Math.round(f.size/1024)+' KB），点“解析并预览”。';render();};
     rd.onerror=function(){DBT.msg='读取文件失败，试试复制文本导入。';render();};
     rd.readAsText(f);
