@@ -1088,6 +1088,17 @@ var SRS_DAYS=[1,3,7,15,30];
 function addDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 var FSD={S0:1,D0:5,SMAX:365,IMAX:180,GRAD_S:30,GRAD_LV:3};
 function fsrsEase(D){var e=3.5-0.25*D;return Math.max(1.5,Math.min(3.5,e));}
+/* v75：算出「从零开始最少要连对几次才毕业」，别在界面上写死一个和代码对不上的次数 */
+function gradNeed(){
+  var St=FSD.S0,D=FSD.D0,lv=0;
+  for(var n=1;n<=30;n++){
+    D=Math.max(1,D-0.2);
+    St=Math.min(FSD.SMAX,St*(3.5-0.25*D));
+    lv++;
+    if(St>=FSD.GRAD_S&&lv>=FSD.GRAD_LV)return n;
+  }
+  return 0;
+}
 function fsrsNext(st,ok){
   var S=st.S||FSD.S0,D=(st.D===undefined?FSD.D0:st.D),lv=st.lv||0;
   if(ok){
@@ -1116,9 +1127,23 @@ function ensureSrs(){
     }
     if(e.last===undefined){e.last='';dirty++;}
   }
+  /* v75：清掉「排期表里有、错题本里没有」的孤儿条目（多来自旧版备份导入），否则到期数会虚高 */
+  for(var k2 in S.srs){if(!S.wrong||!S.wrong[k2]){delete S.srs[k2];dirty++;}}
   if(dirty)save();
 }
-function dueList(){ensureSrs();var t=todayStr(),r=[];for(var k in S.srs){var _d=S.srs[k].due;if(!(typeof _d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(_d))){r.push(parseInt(k,10));continue;}if(_d<=t)r.push(parseInt(k,10));}return r;}
+/* v75：到期列表按「题干」去重，并丢掉脏 key／越界索引——以前同一考点的多个变体会各占一条，
+   首页「今日复习 N 题」和账本「还欠 N 题」的数字会虚高；脏 key 还会把 NaN 带进后面的抽题。 */
+function dueList(){
+  ensureSrs();var t=todayStr(),r=[],seen={};
+  for(var k in S.srs){
+    var i=parseInt(k,10);
+    if(!isFinite(i)||i<0||i>=BANK.length||!BANK[i])continue;
+    var _d=S.srs[k]&&S.srs[k].due;
+    if(typeof _d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(_d)&&_d>t)continue;
+    var gk=qKey(BANK[i].q);
+    if(seen[gk])continue;seen[gk]=1;r.push(i);
+  }
+  return r;}
 function weekKey(){var w=weekNo();return 'W'+(w<1?1:w);}
 function wkStat(k){S.wk=S.wk||{};return S.wk[k]||{ans:0,right:0,wrong:0,cat:{}};}
 function wkAdd(qi,ok){
@@ -1637,7 +1662,7 @@ function vWrong(){
   h+='<div class="grid2"><div class="stat"><div class="n">'+all.length+'</div><div class="t">考点数</div></div><div class="stat"><div class="n" style="color:'+(dueN?'#b45309':'#0f766e')+'">'+dueN+'</div><div class="t">今日该复习</div></div></div>';
   if(rawN>all.length){h+='<div class="card" style="padding:11px 13px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="tiny muted" style="color:#0b5566;line-height:1.8">'+rawN+' 道错题按题干归并成 '+all.length+' 个考点——同一个考点会从不同角度反复问，错一次就算这个点没掌握，换个问法照样考。</div></div>';}
   if(!all.length){
-    h+='<div class="card" style="text-align:center;padding:26px 16px"><div class="sm muted">错题本是空的。答错的题会自动进来，要连续答对 6 次、最后一次间隔到 30 天，才会移出。</div></div>';
+    h+='<div class="card" style="text-align:center;padding:26px 16px"><div class="sm muted">错题本是空的。答错的题会自动进来，要连续答对 '+gradNeed()+' 次左右（每次间隔逐次拉长，最后稳定到 30 天以上）才会移出。</div></div>';
     h+='<button class="btn" style="width:100%" data-mode="mix">去刷题（10 道）</button>';
     return h;
   }
