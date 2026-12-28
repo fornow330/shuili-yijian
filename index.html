@@ -2122,20 +2122,24 @@ function startStarQuiz(){
 }
 /* ===== v53 搜题 ===== */
 function sEscRe(t){return String(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-function sHl(t,q){var e=esc(t);if(!q)return e;try{return e.replace(new RegExp('('+sEscRe(q)+')','gi'),'<mark>$1</mark>');}catch(x){return e;}}
-function sRun(q){
+function sHl(t,q){var e=esc(t);if(!q)return e;var toks=String(q).split(/\s+/).filter(Boolean);if(!toks.length)return e;
+  try{var re=toks.map(function(x){return '('+sEscRe(x)+')';}).join('|');return e.replace(new RegExp(re,'gi'),'<mark>$1</mark>');}catch(x){return e;}}
+var _SEI=null;
+function seIdx(){if(_SEI)return _SEI;var a=new Array(BANK.length);for(var i=0;i<BANK.length;i++){var b=BANK[i];a[i]=(b&&b.q)?((b.q+' '+(b.o||[]).join(' ')).toLowerCase()):'';}_SEI=a;return _SEI;}
+function sRun(q,more){
   var box=document.getElementById('sres');if(!box)return;
   q=(q||'').trim();window._sqv=q;
-  if(q.length<1){box.innerHTML='<div class="card"><div class="tiny muted">输入关键词，如：围堰、导流、灌浆、单价、验收</div></div>';return;}
-  var lq=q.toLowerCase(),hit=[],total=0;
-  for(var i=0;i<BANK.length;i++){
-    var b=BANK[i];if(!b||!b.q)continue;
-    var hay=(b.q+' '+(b.o?b.o.join(' '):'')).toLowerCase();
-    if(hay.indexOf(lq)>-1){total++;if(hit.length<40)hit.push(i);}
+  if(q.length<1){box.innerHTML='<div class="card"><div class="tiny muted">输入关键词，如：围堰、导流、灌浆、单价、验收<br>多个词用空格分开，会同时满足（如：围堰 导流）。</div></div>';window._sN=0;return;}
+  var toks=q.toLowerCase().split(/\s+/).filter(Boolean),idx=seIdx(),hit=[],total=0;
+  for(var i=0;i<idx.length;i++){
+    var hay=idx[i];if(!hay)continue;
+    var all=true;for(var t2=0;t2<toks.length;t2++){if(hay.indexOf(toks[t2])<0){all=false;break;}}
+    if(all){total++;hit.push(i);}
   }
-  if(!total){box.innerHTML='<div class="card"><div class="tiny muted">没有匹配「'+esc(q)+'」的题目，换个词试试。</div></div>';return;}
-  var h='<div class="tiny muted" style="margin:2px 2px 8px">命中 '+total+' 题'+(total>hit.length?'，显示前 '+hit.length+' 条':'')+'</div>';
-  for(var k=0;k<hit.length;k++){
+  if(!total){box.innerHTML='<div class="card"><div class="tiny muted">没有匹配「'+esc(q)+'」的题目，换个词试试。</div></div>';window._sN=0;return;}
+  var LIM=40,show=Math.min(hit.length,more?Math.min(400,((window._sN||LIM)+LIM)):Math.min(LIM,hit.length));window._sN=show;
+  var h='<div class="tiny muted" style="margin:2px 2px 8px">命中 '+total+' 题'+(total>show?'，已显示 '+show+' 条':'')+'</div>';
+  for(var k=0;k<show;k++){
     var qi=hit[k],b2=BANK[qi];
     var nm=subName(b2.s||'sl'),tp=(Object.prototype.toString.call(b2.a)==='[object Array]')?'多选':'单选';
     h+='<div class="card" data-one="'+qi+'" style="padding:11px 12px;cursor:pointer">';
@@ -2143,6 +2147,7 @@ function sRun(q){
     h+='<div style="margin:4px 0 0;font-size:14.5px;line-height:1.55">'+sHl(b2.q,q)+'</div>';
     h+='</div>';
   }
+  if(total>show)h+='<button class="btn ghost" style="width:100%;margin:8px 0" data-smore="1">再显示 '+LIM+' 条（还有 '+(total-show)+'）</button>';
   box.innerHTML=h;
 }
 function vSearch(){
@@ -2170,6 +2175,10 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('click',function(e){
   if(!e.target||!e.target.closest)return;
+  var wkg=e.target.closest('[data-wkgo]');
+  if(wkg){location.hash='#/week/'+wkg.getAttribute('data-wkgo');return;}
+  var sm2=e.target.closest('[data-smore]');
+  if(sm2){sRun(window._sqv,true);return;}
   var uf=e.target.closest('[data-unfav]');
   if(uf){e.preventDefault();e.stopPropagation();var i0=parseInt(uf.getAttribute('data-unfav'),10);if(!isNaN(i0)){delete S.fav[i0];save();render();}return;}
   var wl=e.target.closest('[data-wall]');
@@ -2258,7 +2267,7 @@ function render(){
   else if(v==='sprint')html=vSprint();
   else if(v==='dash')html=vDash();
   else if(v==='cards')html=vFCards();
-  else if(v==='week')html=vWeek();
+  else if(v==='week')html=vWeek(id);
   else if(v==='predict')html=vPredict();
   else if(v==='data')html=vData();
   else if(v==='wrong')html=vWrong();
@@ -3113,14 +3122,24 @@ function wkSum(start){
   }
   return o;
 }
-function vWeek(){
-  var td=todayStr(),ws=wkStartOf(td),cur=wkSum(ws);
+function vWeek(wnum){
+  var td=todayStr(),cw=weekNo(),isCur=true,wn=(cw<1?1:cw);
+  if(wnum!==undefined&&wnum!==''&&isFinite(+wnum)&&+wnum>=1&&+wnum<=PLAN.length){wn=Math.floor(+wnum);isCur=(wn===cw);}
+  var ws;
+  if(isCur){ws=wkStartOf(td);}
+  else{var sd=okDateStr(S.start)?S.start:DEF.start,d0=new Date(sd+'T00:00:00');d0.setDate(d0.getDate()+(wn-1)*7);ws=d0.getFullYear()+'-'+('0'+(d0.getMonth()+1)).slice(-2)+'-'+('0'+d0.getDate()).slice(-2);}
+  var cur=wkSum(ws);
   var prevS=new Date(ws+'T00:00:00');prevS.setDate(prevS.getDate()-7);
   var pv=wkSum(prevS.getFullYear()+'-'+('0'+(prevS.getMonth()+1)).slice(-2)+'-'+('0'+prevS.getDate()).slice(-2));
   var accw=cur.ans?Math.round(cur.right/cur.ans*100):0;
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
-  h+='<div class="hd"><h1>本周账本</h1><span class="v">'+esc(ws.slice(5))+' 起</span></div>';
-  h+='<div class="card" style="padding:13px 14px;background:#f7fbfc;border:1px solid #dbeef4"><div class="sm" style="line-height:1.9">本周你答了 <b>'+cur.ans+'</b> 道题、对了 <b>'+cur.right+'</b> 道（'+accw+'%），学了 <b>'+cur.days+'/7</b> 天。<br>';
+  h+='<div class="hd"><h1>'+(isCur?'本周账本':'第 '+wn+' 周账本')+'</h1><span class="v">'+esc(ws.slice(5))+' 起</span></div>';
+  h+='<div style="display:flex;align-items:center;gap:8px;margin:-4px 0 10px">';
+  if(wn>1)h+='<button class="chip" data-wkgo="'+(wn-1)+'">‹ 上一周</button>';
+  h+='<span class="tiny muted" style="flex:1">第 '+wn+' / '+PLAN.length+' 周 · 点击下方格可跳周</span>';
+  if(wn<PLAN.length)h+='<button class="chip" data-wkgo="'+(wn+1)+'">下一周 ›</button>';
+  h+='</div>';
+  h+='<div class="card" style="padding:13px 14px;background:#f7fbfc;border:1px solid #dbeef4"><div class="sm" style="line-height:1.9">'+(isCur?'本周':'这一周')+'你答了 <b>'+cur.ans+'</b> 道题、对了 <b>'+cur.right+'</b> 道（'+accw+'%），学了 <b>'+cur.days+'/7</b> 天。<br>';
   h+='救回快忘的考点 <b style="color:#0f766e">'+cur.heal+'</b> 个，答错回炉 <b style="color:#be123c">'+cur.leak+'</b> 个。';
   if(pv.ans){h+='<br><span class="tiny muted">上周同口径：'+pv.ans+' 题 / '+(pv.ans?Math.round(pv.right/pv.ans*100):0)+'% / 救回 '+pv.heal+'。</span>';}
   h+='</div></div>';
