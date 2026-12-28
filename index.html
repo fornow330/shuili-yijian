@@ -782,7 +782,7 @@ function finishExam(){
     else if(it.t==='m'){
       var _ms=MK.ans[i];
       if(!_ms||!_ms.length)continue;
-      var v=multiScore(MBANK[it.qi],_ms);sc+=v;mul+=v;S.stats.ans++;nAns++;if(v>=2){nRight++;S.stats.right++;}
+      var v=multiScore(MBANK[it.qi],_ms);sc+=v;mul+=v;S.stats.ans++;nAns++;if(v>=2){nRight++;S.stats.right++;}wkAdd(it.qi,v>=2);
     }
   }
   if(nAns)lgAdd(nAns,nRight);
@@ -845,7 +845,17 @@ function vExam(){
   if(MK.chap==='law')chapName='法规卷';
   else if(MK.chap){for(var cc=0;cc<CATE.length;cc++){if(CATE[cc].k===MK.chap){chapName=CATE[cc].n;}}}
   h2+='<div class="hd"><h1 style="font-size:15px">'+(chapName?chapName+' · ':'')+'第 '+(MK.i+1)+' / '+n+' 题</h1><span class="v" style="border-color:#f3c6c6;color:#be123c;font-weight:700" id="mktm">'+fmtHMS(left0)+'</span></div>';
-  h2+='<div class="bar" style="margin-bottom:14px"><i style="width:'+Math.round((MK.i+1)/n*100)+'%"></i></div>';
+  h2+='<div class="bar" style="margin-bottom:10px"><i style="width:'+Math.round((MK.i+1)/n*100)+'%"></i></div>';
+  var navh='<div class="card" style="padding:9px 10px"><div class="tiny muted" style="margin-bottom:6px">点题号直接跳（灰=未答 · 蓝=已答 · C=案例）</div><div style="display:flex;flex-wrap:wrap;gap:4px">';
+  for(var _nj=0;_nj<n;_nj++){
+    var _nit=MK.list[_nj],_ansd=false;
+    if(_nit.t==='s')_ansd=(MK.ans[_nj]!==undefined&&MK.ans[_nj]!==null);
+    else if(_nit.t==='m')_ansd=((MK.ans[_nj]||[]).length>0);
+    else _ansd=!!(MK.ans[_nj]&&String(MK.ans[_nj]).replace(/\s/g,'').length);
+    navh+='<span data-exjump="'+_nj+'" style="min-width:24px;height:24px;padding:0 5px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;border:1.5px solid '+(_nj===MK.i?'#0e7490':'transparent')+';background:'+(_ansd?'#e6f4f7':'#eef3f6')+';color:'+(_ansd?'#0b5566':'#8aa0ae')+'">'+(_nit.t==='c'?'C':(_nj+1))+'</span>';
+  }
+  navh+='</div></div>';
+  h2+=navh;
   if(it.t==='s'){
     var q=BANK[it.qi];
     h2+='<div class="card"><span class="tag">单选 · 1分</span><div style="font-size:15.5px;font-weight:700;line-height:1.65;margin:8px 0 14px">'+esc(q.q)+'</div>';
@@ -2342,6 +2352,8 @@ document.addEventListener('click',function(e){
     if(eit.t==='m'){var ea=MK.ans[MK.i]||[],ep=ea.indexOf(ei);if(ep>-1){ea.splice(ep,1);}else{ea.push(ei);}MK.ans[MK.i]=ea;}
     else{MK.ans[MK.i]=ei;}
     render();return;}
+  var exj=t.closest('[data-exjump]');
+  if(exj){if(!MK.on||MK.submitted)return;var ji=parseInt(exj.getAttribute('data-exjump'),10);if(!isNaN(ji)&&ji>=0&&ji<MK.list.length){mkSettle();MK.i=ji;render();}return;}
   var exn=t.closest('[data-exn]');
   if(exn){if(MK.i<MK.list.length-1){mkSettle();MK.i++;render();}return;}
   var expv=t.closest('[data-exprev]');
