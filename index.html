@@ -2095,7 +2095,13 @@ function covCard(){
   return h;
 }
 function favIds(){
-  var ids=[];for(var k in (S.fav||{})){var i=parseInt(k,10);if(!isNaN(i)&&i>=0&&i<BANK.length&&BANK[i])ids.push(i);}
+  var ids=[],seen={};
+  for(var k in (S.fav||{})){
+    var i=parseInt(k,10);
+    if(isNaN(i)||i<0||i>=BANK.length||!BANK[i])continue;
+    var gk=qKey(BANK[i].q);if(seen[gk])continue;seen[gk]=1;
+    ids.push(i);
+  }
   ids.sort(function(a,b){return a-b;});return ids;
 }
 function vStar(){
@@ -2114,7 +2120,8 @@ function vStar(){
   return h;
 }
 function startStarQuiz(){
-  var ids=favIds();if(!ids.length)return;
+  var ids=favIds().filter(function(i){var q=BANK[i];return q&&q.o&&q.o.length;});
+  if(!ids.length){showErrBar('收藏夹里没有可作答的题，先去做题收几道进来');return;}
   for(var i=ids.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=ids[i];ids[i]=ids[j];ids[j]=t;}
   ids=ids.slice(0,20);
   QZ={list:ids,i:0,pick:-1,done:false,timed:false,to:false,tl:45,right:0,streak:0,cate:'',wc:0,dr:0,snap:null,varyQi:null};
@@ -2180,7 +2187,10 @@ document.addEventListener('click',function(e){
   var sm2=e.target.closest('[data-smore]');
   if(sm2){sRun(window._sqv,true);return;}
   var uf=e.target.closest('[data-unfav]');
-  if(uf){e.preventDefault();e.stopPropagation();var i0=parseInt(uf.getAttribute('data-unfav'),10);if(!isNaN(i0)){delete S.fav[i0];save();render();}return;}
+  if(uf){e.preventDefault();e.stopPropagation();var i0=parseInt(uf.getAttribute('data-unfav'),10);if(!isNaN(i0)){
+    S.fav=S.fav||{};var g0=(BANK[i0]&&BANK[i0].q)?qKey(BANK[i0].q):'';
+    for(var fk in S.fav){var fi=parseInt(fk,10);if(fi===i0||(g0&&!isNaN(fi)&&BANK[fi]&&qKey(BANK[fi].q)===g0))delete S.fav[fk];}
+    save();render();}return;}
   var wl=e.target.closest('[data-wall]');
   if(wl){e.preventDefault();window._wall=1;render();return;}
   var skp=e.target.closest('[data-skip]');
