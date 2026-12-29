@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v99 / 2026-12-30 新增玩法「多选限时闯关」：60 秒倒计时连做 10 道多选（混抽当前科目），全对 1 分/少选每项 0.5/错选 0，分数、全对率、最高连击当场结算，切走视图自动停表清场；多选专项首页加入口；新增断言 vs100 -->
+<!-- build: 水利一建·闯关课件 v100 / 2026-12-30 限时闯关成绩落盘：S.msp 记已闯次数/最好得分/最好全对率/最高连击，超时与做完都在结算瞬间写一次（幂等），并计入多标签合并与导入导出；入口页与结算页显示历史最好、破纪录标注；老存档/脏数据自动归一化；新增断言 vs101 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -210,7 +210,7 @@ h1,h2,h3,h4{margin:0}
 var LS='slyj_v01';
 /* v77：无痕模式／隐私设置会把 localStorage 直接封死，写入全部丢——先探一次，能救就当场告诉用户 */
 var STORE_OK=(function(){try{var k='__slyj_probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
-var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},stats:{ans:0,right:0,best:0,days:[]}};
+var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0},stats:{ans:0,right:0,best:0,days:[]}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
 function ensureS(){
@@ -234,6 +234,8 @@ function ensureS(){
     if(typeof rr.lv!=='number'||!isFinite(rr.lv))rr.lv=0;
     if(typeof rr.due!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(rr.due))rr.due='';
   }
+  if(!S.msp||typeof S.msp!=='object'||Object.prototype.toString.call(S.msp)==='[object Array]')S.msp={plays:0,best:0,bestStreak:0,bestAcc:0};
+  ['plays','best','bestStreak','bestAcc'].forEach(function(k){if(typeof S.msp[k]!=='number'||!isFinite(S.msp[k]))S.msp[k]=0;});
   if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={};
   ['ans','right','best'].forEach(function(k){if(typeof S.stats[k]!=='number'||!isFinite(S.stats[k]))S.stats[k]=0;});
   if(Object.prototype.toString.call(S.stats.days)!=='[object Array]')S.stats.days=[];
@@ -2225,7 +2227,7 @@ document.addEventListener('click',function(e){
   var mps=t.closest('[data-mps]');
   if(mps){mspCommit();return;}
   var mpn=t.closest('[data-mpn]');
-  if(mpn){MSP.i++;MSP.sel=[];MSP.res=null;render();return;}
+  if(mpn){MSP.i++;MSP.sel=[];MSP.res=null;if(MSP.i>=MSP.list.length)mspFinish();render();return;}
   var mqc=t.closest('[data-mqc]');
   if(mqc){startMQuiz('cate',mqc.getAttribute('data-mqc'));return;}
   var mq=t.closest('[data-mq]');
@@ -2240,22 +2242,36 @@ document.addEventListener('click',function(e){
 
 
 /* ===== v99 多选限时闯关：60 秒连做 10 道多选（混抽当前科目） ===== */
-var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0};
+var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0};
 function mspStop(){if(MSP.id){clearInterval(MSP.id);MSP.id=null;}}
-function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;}
+function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;MSP.saved=false;MSP.prevBest=0;}
 function mspStart(){
   var sub=curSub(),pool=[];
   for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;pool.push(i);}
   if(!pool.length){mspReset();return;}
   mspStop();
   MSP.on=true;MSP.list=mPickN(pool,10);MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;
+  MSP.saved=false;MSP.prevBest=(S.msp&&+S.msp.best)||0;
   MSP.id=setInterval(function(){
     if(!MSP.on){mspStop();return;}
     MSP.left--;
-    if(MSP.left<=0){MSP.left=0;mspStop();render();return;}
+    if(MSP.left<=0){MSP.left=0;mspStop();mspFinish();render();return;}
     var d=document.getElementById('msp-tmr');if(d)d.textContent=MSP.left+'s';
   },1000);
   render();
+}
+function mspFinish(){
+  if(MSP.saved)return;
+  MSP.saved=true;
+  try{
+    if(!S.msp||typeof S.msp!=='object')S.msp={plays:0,best:0,bestStreak:0,bestAcc:0};
+    var m=S.msp;
+    m.plays=(+m.plays||0)+1;
+    if((+MSP.score||0)>(+m.best||0)){m.best=+MSP.score;if((+MSP.best||0)>(+m.bestStreak||0))m.bestStreak=+MSP.best;}
+    var acc2=MSP.used?Math.round(MSP.right/MSP.used*100):0;
+    if(acc2>(+m.bestAcc||0))m.bestAcc=acc2;
+    save();
+  }catch(e){}
 }
 function mspGet(){var id=MSP.list[MSP.i];if(typeof id!=='number'||id<0||id>=MBANK.length||!MBANK[id])return null;var m=MBANK[id];return {q:m.q,o:m.o,a:m.a,e:m.e};}
 function mspCommit(){
@@ -2279,13 +2295,15 @@ function vMSP(){
     var _cs=curSub(),_mn=0;for(var _mi=0;_mi<MBANK.length;_mi++){var _mb=MBANK[_mi];if(_mb&&_mb.q&&(_mb.s||'sl')===_cs)_mn++;}
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm">当前科目 <b>'+esc(subName(_cs))+'</b>：多选 '+_mn+' 道 · '+mUniqN(_cs)+' 个问法。闯关从本科全部多选里混抽 10 道，同一场不重复问法。</div></div>';
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>评分参考</b>：10 道全对满分 10 分。8 分以上算熟练，5 分上下是及格线；低于 5 分建议先回「多选专项 · 按章练」把薄弱章过一遍再来。</div></div>';
+    var _hs=S.msp||{};
+    if(+_hs.plays)h+='<div class="tiny muted" style="margin-top:10px;text-align:center">历史最好 '+(+(_hs.best||0)).toFixed(1)+' 分 · 最好全对率 '+(_hs.bestAcc||0)+'% · 最高连击 '+(+(_hs.bestStreak||0))+' · 已闯 '+(+_hs.plays)+' 次</div>';
     h+='<button class="btn" style="width:100%;margin-top:12px" data-mspa="1">开始闯关（'+esc(subName(curSub()))+' 混抽）</button>';
     return h;
   }
   if(mspOver()){
     var acc=MSP.used?Math.round(MSP.right/MSP.used*100):0;
     h+='<div class="hd"><h1>闯关结束</h1><span class="v">'+(MSP.left<=0?'时间到':'已做完')+'</span></div>';
-    h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+MSP.score.toFixed(1)+'</div><div class="sm muted">答题 '+MSP.used+' 道 · 全对 '+MSP.right+' 道 · 全对率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+MSP.best+'</div></div>';
+    h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+MSP.score.toFixed(1)+'</div><div class="sm muted">答题 '+MSP.used+' 道 · 全对 '+MSP.right+' 道 · 全对率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+MSP.best+'</div><div class="tiny muted" style="margin-top:10px">历史最好 '+(+(((S.msp||{}).best)||0)).toFixed(1)+' 分'+(MSP.score>MSP.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lvl=MSP.score>=8?['很稳','这个速度上考场够了，继续保持读题的准度。']:MSP.score>=5?['及格','节奏没问题，再压一压每题读题时间就能上 8 分。']:['偏慢','先回「按章练」把这几章的问法过一遍，再来刷速度。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lvl[0]+'</b>　'+_lvl[1]+'</div></div>';
     h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspa="1">再来一次</button>';
@@ -3999,6 +4017,14 @@ function mergeState(inc){
     if(!b2){S.lg[ld]={ans:a2.ans||0,right:a2.right||0,heal:a2.heal||0,leak:a2.leak||0};}
     else{b2.ans=Math.max(b2.ans||0,a2.ans||0);b2.right=Math.max(b2.right||0,a2.right||0);b2.heal=Math.max(b2.heal||0,a2.heal||0);b2.leak=Math.max(b2.leak||0,a2.leak||0);}
   }}
+  if(inc.msp){
+    S.msp=S.msp||{plays:0,best:0,bestStreak:0,bestAcc:0};
+    var _im=inc.msp;
+    if((+_im.plays||0)>(S.msp.plays||0))S.msp.plays=+_im.plays;
+    if((+_im.best||0)>(S.msp.best||0))S.msp.best=+_im.best;
+    if((+_im.bestStreak||0)>(S.msp.bestStreak||0))S.msp.bestStreak=+_im.bestStreak;
+    if((+_im.bestAcc||0)>(S.msp.bestAcc||0))S.msp.bestAcc=+_im.bestAcc;
+  }
   var a=inc.stats||{};
   S.stats.ans=Math.max(S.stats.ans||0,a.ans||0);
   S.stats.right=Math.max(S.stats.right||0,a.right||0);
