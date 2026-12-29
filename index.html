@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v83 / 2026-12-29 同题去重 -->
+<!-- build: 水利一建·闯关课件 v84 / 2026-12-29 多选口径统一 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2037,11 +2037,10 @@ function vMQuiz(){
     h+='<div class="hd"><h1>多选专项</h1><span class="v">'+MBANK.length+' 道 · '+mUniqN(curSub())+' 个问法</span></div>';
     h+='<div class="card" style="padding:12px 14px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9">多选在客观题里占 20 分（10 题 × 2 分）。给分：<b>少选按选中的每项 0.5 分，错选整题 0 分</b>，和考场一致。<br>每轮 10 道，提交后立刻看对错、正确答案和解析。</div></div>';
     h+='<button class="btn" style="width:100%;margin:12px 0 8px" data-mq="mix">抽 10 道（'+esc(subName(curSub()))+' 多选）</button>';
-    var cs=curSub(),cats={};
-    for(var j=0;j<MBANK.length;j++){if((MBANK[j].s||'sl')!==cs)continue;var kk=MBANK[j].k||'gl';cats[kk]=(cats[kk]||0)+1;}
+    var cs=curSub(),cats={},cq={};     for(var j=0;j<MBANK.length;j++){if((MBANK[j].s||'sl')!==cs)continue;var kk=MBANK[j].k||'gl';var cqk=qKey(MBANK[j].q);cq[kk]=cq[kk]||{};if(cq[kk][cqk])continue;cq[kk][cqk]=1;cats[kk]=(cats[kk]||0)+1;}
     var cks=Object.keys(cats);
     if(cks.length){
-      h+='<div class="card"><b style="font-size:14px">按章练</b><div class="tiny muted" style="margin:6px 0 10px">只抽这一章的多选，最多 10 道。</div><div>';
+      h+='<div class="card"><b style="font-size:14px">按章练</b><div class="tiny muted" style="margin:6px 0 10px">只抽这一章的多选，每场最多 10 道；数字是该章的不同问法数。</div><div>';
       for(var c=0;c<cks.length;c++){h+='<span class="chip" data-mqc="'+cks[c]+'">'+esc(cateName(cks[c]))+' '+cats[cks[c]]+'</span>';}
       h+='</div></div>';
     }
