@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v82 / 2026-12-28 真题按章练 -->
+<!-- build: 水利一建·闯关课件 v83 / 2026-12-29 同题去重 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1900,7 +1900,13 @@ function vQuiz(){
 /* ===== v49 多选专项：4155 道多选题的独立练习通道 ===== */
 var MQ={on:false,src:'mbank',list:[],i:0,sel:[],res:null,right:0,ansN:0,mode:'',cate:'',ztY:0,ztS:'',score:0,full:0};
 function mOk(mi){return typeof mi==='number'&&mi>=0&&mi<MBANK.length&&!!MBANK[mi];}
-function mPickN(pool,n){var a=shuffleArr(pool.slice()),o=[];for(var i=0;i<a.length&&o.length<n;i++)o.push(a[i]);return o;}
+/* v83：多选池里同一问法最多重复 12 次（937 道只有 280 个题干），随机抽 10 题几乎每次都会撞同一问法。
+   抽题时按题干指纹去重，一场里同一问法只出现一次。 */
+/* v83：多选池 4155 道里同题干变体极多，页头光写"4155 道"会让用户以为覆盖面很宽 */
+var _MUQ=null;
+function mUniqN(sub){if(!_MUQ){_MUQ={};for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q)continue;var t=(b.s||'sl');_MUQ[t]=_MUQ[t]||{};_MUQ[t][qKey(b.q)]=1;}_MUQ._all={};for(var j=0;j<MBANK.length;j++){if(MBANK[j]&&MBANK[j].q)_MUQ._all[qKey(MBANK[j].q)]=1;}}
+  if(sub&&_MUQ[sub])return Object.keys(_MUQ[sub]).length;return Object.keys(_MUQ._all).length;}
+function mPickN(pool,n){var a=shuffleArr(pool.slice()),o=[],seen={};for(var i=0;i<a.length&&o.length<n;i++){var mq=MBANK[a[i]];var k=mq?qKey(mq.q):('#'+a[i]);if(seen[k])continue;seen[k]=1;o.push(a[i]);}return o;}
 function mqGet(){
   var id=MQ.list[MQ.i];
   if(MQ.src==='ztd'){
@@ -1920,9 +1926,12 @@ function mqScoreOf(q,sel){
   if(q.a.length===1)return {v:0,ok:false};
   return {v:Math.min(pts,0.5*sel.length),ok:false};
 }
+/* v83：同一题干的真题变体合并——一套卷里不该两次问同一句话 */
+function ztaDedup(pool){var seen={},out=[];for(var i=0;i<pool.length;i++){var z=ZTD[pool[i]];if(!z)continue;var k=qKey(z.q);if(seen[k])continue;seen[k]=1;out.push(pool[i]);}return out;}
 function startZTPaper(y,s){
   var pool=[];
   for(var i=0;i<ZTD.length;i++){if(ZTD[i].y===y&&ZTD[i].s===s)pool.push(i);}
+  pool=ztaDedup(pool);
   if(!pool.length)return;
   MQ={on:true,src:'ztd',list:pool,i:0,sel:[],res:null,right:0,ansN:0,mode:'zt',cate:'',ztY:y,ztS:s,score:0,full:0};
   if(location.hash==='#/mq')render();else location.hash='#/mq';
@@ -1931,6 +1940,7 @@ function startZTPaper(y,s){
 function startZTByCate(c){
   var pool=[];
   for(var i=0;i<ZTD.length;i++){if((ZTD[i].c||'qt')===c&&ZTD[i].s===ZS.s)pool.push(i);}
+  pool=ztaDedup(pool);
   if(!pool.length)return;
   shuffleArr(pool);
   MQ={on:true,src:'ztd',list:pool,i:0,sel:[],res:null,right:0,ansN:0,mode:'ztc',cate:c,ztY:'',ztS:ZS.s,score:0,full:0};
@@ -2024,7 +2034,7 @@ function vMQuiz(){
   }
   if(!MQ.on||!MQ.list.length){
     var own=0;for(var k in (S.srs||{})){if(String(k).charAt(0)==='m')own++;}
-    h+='<div class="hd"><h1>多选专项</h1><span class="v">'+MBANK.length+' 道多选</span></div>';
+    h+='<div class="hd"><h1>多选专项</h1><span class="v">'+MBANK.length+' 道 · '+mUniqN(curSub())+' 个问法</span></div>';
     h+='<div class="card" style="padding:12px 14px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9">多选在客观题里占 20 分（10 题 × 2 分）。给分：<b>少选按选中的每项 0.5 分，错选整题 0 分</b>，和考场一致。<br>每轮 10 道，提交后立刻看对错、正确答案和解析。</div></div>';
     h+='<button class="btn" style="width:100%;margin:12px 0 8px" data-mq="mix">抽 10 道（'+esc(subName(curSub()))+' 多选）</button>';
     var cs=curSub(),cats={};
@@ -2168,7 +2178,7 @@ function vBuild(){
   var ns=[10,20,40];
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
   h+='<div class="hd"><h1>自定义组卷</h1><span class="v">'+pool.length+' 题可选</span></div>';
-  h+='<div class="tiny muted" style="margin:-4px 2px 10px;line-height:1.8">自定义组卷只取单选（多选请走「多选专项」或模拟卷），同一考点的多个变体只算一道。</div>';
+  h+='<div class="tiny muted" style="margin:-4px 2px 10px;line-height:1.8">自定义组卷只取单选（多选请走「多选专项」或模拟卷），同一题干的多个变体只算一道。</div>';
   h+='<div class="card"><b style="font-size:14px">科目</b><div class="chips" style="margin-top:8px">';
   for(var i=0;i<subs.length;i++){
     var on=BQ.sub===subs[i][0];
@@ -2747,7 +2757,8 @@ function vZT(){
      if(zqt)h+='<span class="chip" data-ztc="qt">其他 '+zqt+'</span>';
      h+='</div></div>';
    }
-   for(var i=0;i<ZTD.length;i++){if(ZTD[i].y===ZS.y&&ZTD[i].s===ZS.s)arr.push(ZTD[i]);}
+   var seenZa={};
+   for(var i=0;i<ZTD.length;i++){var za=ZTD[i];if(za.y!==ZS.y||za.s!==ZS.s)continue;var zka=qKey(za.q);if(seenZa[zka])continue;seenZa[zka]=1;arr.push(za);}
   ZS.n=arr.length;
   h+='<div class="hd"><h1 style="font-size:16px">'+ZS.y+' 年 · '+esc(subName(ZS.s))+'</h1><span class="v">'+arr.length+' 题</span></div>';
   if(arr.length){h+='<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn ghost" style="flex:1;padding:8px" data-ztall="1">全部展开答案</button><button class="btn ghost" style="flex:1;padding:8px" data-ztall="0">全部收起</button></div>';
