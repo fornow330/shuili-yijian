@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v88 / 2026-12-29 备份补齐真题错题与闯关进度 + 复习口径统一 + 补题60道 -->
+<!-- build: 水利一建·闯关课件 v89 / 2026-12-29 多选错题可逐条移出+记错次+首页到期提醒 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1239,6 +1239,8 @@ function vHome(){
   var drn=drillPool().length;
   if(drn>=3){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#be123c" data-mode="drill">今日攻坚 '+drn+' 题（到期 + 最难的混编）</button>';}
   else if(dnow>0){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+Math.min(10,dnow)+' 题（到期的错题）</button>';}
+  var _ml=mwList(),mwd=0;for(var mi1=0;mi1<_ml.length;mi1++)if(_ml[mi1].due<=todayStr())mwd++;
+  if(mwd>0){h+='<button class="btn ghost" style="width:100%;margin-bottom:9px;color:#0b5566;border-color:#b9dbe4" data-mq="wrong">多选错题到期 '+mwd+' 个 · 重练一组</button>';}
   var _dl=daysLeft();
   h+='<button class="btn" style="width:100%;margin-bottom:9px" data-go="#/game">进闯关（3 个机制关卡）</button>';
   h+='<div class="grid2"><button class="btn ghost" data-mode="mix">刷 10 道题</button><button class="btn ghost" data-go="#/case">练一道案例</button></div>';
@@ -1764,8 +1766,14 @@ function mwCard(){
   for(var j=0;j<Math.min(3,a.length);j++){
     var mq1=MBANK[a[j].mid];
     if(!mq1)continue;
-    var qt=mq1.q.length>46?mq1.q.slice(0,46)+'…':mq1.q;
-    h+='<div class="tiny" style="margin:4px 0;line-height:1.7;color:#334">· '+esc(qt)+'</div>';
+    var _qt0=mq1.q.replace(/（[\s\u3000]*）[。．.]?$/,'').replace(/[，。、；：]+$/,'');
+    var qt=_qt0.length>34?_qt0.slice(0,34)+'…':_qt0;
+    var _e1=S.srs['m'+a[j].mid]||{};
+    var cnt1=Math.max(1,+_e1.n||1);
+    h+='<div style="display:flex;align-items:flex-start;gap:6px;margin:5px 0">';
+    h+='<span class="tiny" style="flex:1;line-height:1.7;color:#334">· '+esc(qt)+' <span class="muted">（错过 '+cnt1+' 次）</span></span>';
+    h+='<span data-mdel="'+a[j].mid+'" title="移出这个考点" style="cursor:pointer;color:#9b2c2c;font-size:14px;padding:0 4px;line-height:1.4">×</span>';
+    h+='</div>';
   }
   if(a.length>3)h+='<div class="tiny muted" style="margin-top:2px">还有 '+(a.length-3)+' 个考点</div>';
   h+='<button class="btn" style="width:100%;margin-top:10px" data-mq="wrong">重练多选错题（'+Math.min(10,a.length)+' 题）</button></div>';
@@ -2091,11 +2099,12 @@ function mqCommit(){
     if(e.last!==t&&(!e.due||e.due<=t)){
       nx=fsrsNext(e,true);
       if(nx.S>=FSD.GRAD_S&&nx.lv>=FSD.GRAD_LV)delete S.srs[sk];
-      else S.srs[sk]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t};
+      else S.srs[sk]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t,n:(+e.n||0)};
     }
   }else{
     nx=fsrsNext(e,false);
-    S.srs[sk]={S:nx.S,D:nx.D,lv:0,due:t,last:t};
+    /* v89：记下这个多选考点错过几次，错题卡要显示 */
+    S.srs[sk]={S:nx.S,D:nx.D,lv:0,due:t,last:t,n:(+e.n||0)+1};
   }
   save();render();
 }
@@ -2692,6 +2701,10 @@ document.addEventListener('click',function(e){
   if(wc){var kk=wc.getAttribute('data-wcat');window._wcf=(window._wcf===kk?'':kk);render();return;}
   var oq=t.closest('[data-oneq]');
   if(oq){startQuiz('one',oq.getAttribute('data-oneq'));return;}
+  var md=t.closest('[data-mdel]');
+  if(md){var mid1=parseInt(md.getAttribute('data-mdel'),10);
+    if(S.srs&&isFinite(mid1))delete S.srs['m'+mid1];
+    save();render();return;}
   var dw=t.closest('[data-delw]');
   if(dw){delWrong(parseInt(dw.getAttribute('data-delw'),10));render();return;}
   var dg=t.closest('[data-delg]');
@@ -3861,7 +3874,7 @@ function mergeState(inc){
   function uni(cur,add){var o=cur||{};for(var k in (add||{})){o[k]=1;}return o;}
   S.done=uni(S.done,inc.done);S.read=uni(S.read,inc.read);
   S.wrong=S.wrong||{};for(var k in (inc.wrong||{})){var n1=(S.wrong[k]||{}).n||0,n2=(inc.wrong[k]||{}).n||0;S.wrong[k]={n:Math.max(n1,n2)};}
-  S.srs=S.srs||{};for(var k2 in (inc.srs||{})){var c=S.srs[k2],i2=inc.srs[k2];var mk2=function(e,keep){keep=keep||{};return {S:(e&&e.S!==undefined)?e.S:keep.S,D:(e&&e.D!==undefined)?e.D:keep.D,lv:(e&&e.lv)||0,due:(e&&e.due)||keep.due,last:(e&&e.last)||keep.last||""};};if(!c){S.srs[k2]=mk2(i2,{});}else{var lv1=c.lv||0,lv2=i2.lv||0;S.srs[k2]=(lv2>lv1)?mk2(i2,c):mk2(c,i2);}}
+  S.srs=S.srs||{};for(var k2 in (inc.srs||{})){var c=S.srs[k2],i2=inc.srs[k2];var mk2=function(e,keep){keep=keep||{};return {S:(e&&e.S!==undefined)?e.S:keep.S,D:(e&&e.D!==undefined)?e.D:keep.D,lv:(e&&e.lv)||0,due:(e&&e.due)||keep.due,last:(e&&e.last)||keep.last||"",n:(e&&e.n)||0};};if(!c){S.srs[k2]=mk2(i2,{});}else{var lv1=c.lv||0,lv2=i2.lv||0;S.srs[k2]=(lv2>lv1)?mk2(i2,c):mk2(c,i2);}}
   S.caseBest=S.caseBest||{};for(var k3 in (inc.caseBest||{})){S.caseBest[k3]=Math.max(S.caseBest[k3]||0,inc.caseBest[k3]||0);}
   S.caseCk=S.caseCk||{};for(var k4 in (inc.caseCk||{})){if(!S.caseCk[k4])S.caseCk[k4]=inc.caseCk[k4];}
   S.sp=S.sp||{};for(var k5 in (inc.sp||{})){S.sp[k5]=1;}
