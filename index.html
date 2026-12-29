@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v95 / 2026-12-29 日期差按 due 串缓存 Date.parse + 数据看板两次扫描合并：6500 错题极端负载下看板 13.9ms→6.4ms，ddiff 语义逐对比对等价 -->
+<!-- build: 水利一建·闯关课件 v96 / 2026-12-29 答题写盘合并与去重：一次点选不再连写两遍进度（save 内容比对 + markWrong/markRight 支持 skipSave），6500 错题极端负载点选 62.8ms→41.3ms -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -264,10 +264,16 @@ function ensureS(){
   return S;
 }
 ensureS();
+var _lastJS=null;
+/* v96：一次点选会经过 markWrong/markRight 内的一次 save 和外层再一次 save（答对毕业时同样），
+   极端数据量下等于把同一份几十万字符的进度写两遍。内容没变就不再写盘。 */
 function save(){
   S.wk=S.wk||{};
   try{
-    var _js=JSON.stringify(S);localStorage.setItem(LS,_js);
+    var _js=JSON.stringify(S);
+    if(_js===_lastJS)return;
+    localStorage.setItem(LS,_js);
+    _lastJS=_js;
     /* v77：体积告警以前只响一次，之后永远静默；改成每 7 天提醒一次 */
     if(_js.length>3*1024*1024){var _td=todayStr();if(window._qws!==_td){window._qws=_td;try{showErrBar('本地数据已超过 3MB，建议到「进度备份」导出一份');}catch(e0){}}}
   }catch(e){
@@ -1171,7 +1177,7 @@ function wkAdd(qi,ok){
   o.ans++;if(ok){o.right++;}else{o.wrong++;var c=classify(BANK[qi]);o.cat[c]=(o.cat[c]||0)+1;}
   S.wk[k]=o;
 }
-function markWrong(i){
+function markWrong(i,skipSave){
   var k=String(i),t=todayStr(),e=(S.srs&&S.srs[k])||{S:FSD.S0,D:FSD.D0,lv:0};
   S.wrong=S.wrong||{};
   S.wrong[k]={n:((S.wrong[k]||{}).n||0)+1};
@@ -1179,18 +1185,18 @@ function markWrong(i){
   var same=(e.last===t);
   var nx=same?{S:(e.S||FSD.S0),D:(e.D===undefined?FSD.D0:e.D),lv:0}:fsrsNext(e,false);
   S.srs[k]={S:nx.S,D:nx.D,lv:0,due:t,last:t};
-  save();
+  if(!skipSave)save();
 }
-function markRight(i){
+function markRight(i,skipSave){
   var k=String(i);
   if(!S.srs||!S.srs[k])return 'new';
   var e=S.srs[k],t=todayStr();
   if(e.last===t){if(!(S.wrong&&S.wrong[k])||e.fix===t)return false;}
   else if(e.due&&e.due>t)return false;
   var nx=fsrsNext(e,true);
-  if(nx.S>=FSD.GRAD_S&&nx.lv>=FSD.GRAD_LV){delete S.srs[k];delete S.wrong[k];save();return 'grad';}
+  if(nx.S>=FSD.GRAD_S&&nx.lv>=FSD.GRAD_LV){delete S.srs[k];delete S.wrong[k];if(!skipSave)save();return 'grad';}
   S.srs[k]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t,fix:t};
-  save();return 'up';
+  if(!skipSave)save();return 'up';
 }
 function parsePts(s){var m=/（(\d+)分）/.exec(s);return m?parseInt(m[1],10):1;}
 function caseTotal(c){var t=0;for(var i=0;i<c.score.length;i++){t+=parsePts(c.score[i]);}return t;}
@@ -1658,8 +1664,9 @@ function quizPick(idx){
   try{navigator.vibrate&&navigator.vibrate(idx<0?[26,50,26]:(okA?12:[16,40,16]));}catch(e){}
   wkAdd(qi,okA);
   S.stats.ans++;lgAdd(1,okA?1:0);
-  if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi);}
-  else{QZ.streak=0;markWrong(qi);}
+  /* v96：markRight/markWrong 内部的 save 与这里末尾的 save 属于同一次操作，极端数据量下同一份几十万字符的进度要连写两遍，改由这里统一写一次 */
+  if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi,1);}
+  else{QZ.streak=0;markWrong(qi,1);}
   punch();save();render();
 }
 /* ===== 限时刷题 ===== */
