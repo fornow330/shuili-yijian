@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v98 / 2026-12-30 补题库：多选题最薄的 10 章各补 6 道新题（共 60 道，5 选项、2~3 正确），章节问法 sl 招标投标 8→14、法规综合 8→14、合同与索赔 9→15、等别与级别 11→17、造价与支付 12→18、进度与网络图 12→18、法规纠纷与责任 15→21、建设程序 17→23、经济价值工程 17→23、管理风险管理 17→23；新增补题断言 vs99 -->
+<!-- build: 水利一建·闯关课件 v99 / 2026-12-30 新增玩法「多选限时闯关」：60 秒倒计时连做 10 道多选（混抽当前科目），全对 1 分/少选每项 0.5/错选 0，分数、全对率、最高连击当场结算，切走视图自动停表清场；多选专项首页加入口；新增断言 vs100 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2173,6 +2173,7 @@ function vMQuiz(){
     h+='<div class="hd"><h1>多选专项</h1><span class="v">'+MBANK.length+' 道 · '+mUniqN(curSub())+' 个问法</span></div>';
     h+='<div class="card" style="padding:12px 14px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9">多选在客观题里占 20 分（10 题 × 2 分）。给分：<b>少选按选中的每项 0.5 分，错选整题 0 分</b>，和考场一致。<br>每轮 10 道，提交后立刻看对错、正确答案和解析。<br>同一问法常配好几组选项，用来挡"背选项顺序"，所以"道数"大于"问法数"——同场抽题仍优先不重复问法。</div></div>';
     h+='<button class="btn" style="width:100%;margin:12px 0 8px" data-mq="mix">抽 10 道（'+esc(subName(curSub()))+' 多选）</button>';
+    h+='<button class="btn line" style="width:100%;margin:0 0 6px" data-mspa="1">限时闯关 · 60 秒（本科混抽 10 道）</button>';
     var cs=curSub(),cats=mqCateQn(cs);
     var cks=Object.keys(cats);
     if(cks.length){
@@ -2217,6 +2218,14 @@ document.addEventListener('click',function(e){
   if(fcr){FC.i=0;FC.flip=false;render();return;}
   var ztp=t.closest('[data-ztp]');
   if(ztp){startZTPaper(MQ.src==='ztd'?MQ.ztY:ZS.y,MQ.src==='ztd'?MQ.ztS:ZS.s);return;}
+  var mspa=t.closest('[data-mspa]');
+  if(mspa){mspStart();return;}
+  var mp=t.closest('[data-mp]');
+  if(mp){if(MSP.res)return;var mpi=parseInt(mp.getAttribute('data-mp'),10);var mpp=MSP.sel.indexOf(mpi);if(mpp>-1)MSP.sel.splice(mpp,1);else MSP.sel.push(mpi);render();return;}
+  var mps=t.closest('[data-mps]');
+  if(mps){mspCommit();return;}
+  var mpn=t.closest('[data-mpn]');
+  if(mpn){MSP.i++;MSP.sel=[];MSP.res=null;render();return;}
   var mqc=t.closest('[data-mqc]');
   if(mqc){startMQuiz('cate',mqc.getAttribute('data-mqc'));return;}
   var mq=t.closest('[data-mq]');
@@ -2228,6 +2237,82 @@ document.addEventListener('click',function(e){
   var mn=t.closest('[data-mnext]');
   if(mn){MQ.i++;MQ.sel=[];MQ.res=null;render();return;}
 });
+
+
+/* ===== v99 多选限时闯关：60 秒连做 10 道多选（混抽当前科目） ===== */
+var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0};
+function mspStop(){if(MSP.id){clearInterval(MSP.id);MSP.id=null;}}
+function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;}
+function mspStart(){
+  var sub=curSub(),pool=[];
+  for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;pool.push(i);}
+  if(!pool.length){mspReset();return;}
+  mspStop();
+  MSP.on=true;MSP.list=mPickN(pool,10);MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;
+  MSP.id=setInterval(function(){
+    if(!MSP.on){mspStop();return;}
+    MSP.left--;
+    if(MSP.left<=0){MSP.left=0;mspStop();render();return;}
+    var d=document.getElementById('msp-tmr');if(d)d.textContent=MSP.left+'s';
+  },1000);
+  render();
+}
+function mspGet(){var id=MSP.list[MSP.i];if(typeof id!=='number'||id<0||id>=MBANK.length||!MBANK[id])return null;var m=MBANK[id];return {q:m.q,o:m.o,a:m.a,e:m.e};}
+function mspCommit(){
+  var g=mspGet();if(!g||MSP.res)return;
+  var picked=MSP.sel.slice().sort(function(a,b){return a-b;});
+  var ans=(g.a||[]).slice().sort(function(a,b){return a-b;});
+  var full=(picked.length>0&&picked.join(',')===ans.join(',')),pt=0;
+  if(full)pt=1;
+  else{var bad=false;for(var i=0;i<picked.length;i++){if(ans.indexOf(picked[i])<0){bad=true;break;}}if(!bad)pt=0.5*picked.length;}
+  if(pt>2)pt=0;
+  MSP.res={picked:picked,ans:ans,pt:pt,full:full};MSP.used++;MSP.score+=pt;
+  if(full){MSP.right++;MSP.streak++;if(MSP.streak>MSP.best)MSP.best=MSP.streak;}else MSP.streak=0;
+  render();
+}
+function mspOver(){return MSP.left<=0||MSP.i>=MSP.list.length;}
+function vMSP(){
+  var h='<span class="back" data-go="#/mq">‹ 返回多选专项</span>';
+  if(!MSP.on){
+    h+='<div class="hd"><h1>限时闯关</h1><span class="v">60 秒 · 10 道多选</span></div>';
+    h+='<div class="card" style="padding:14px;line-height:1.95"><div class="sm">规则：60 秒倒计时，能答几道答几道。全对 1 分、少选每项 0.5 分、错选 0 分，给分和考场一致。时间到自动结算，本次最高连击单独记。</div></div>';
+    var _cs=curSub(),_mn=0;for(var _mi=0;_mi<MBANK.length;_mi++){var _mb=MBANK[_mi];if(_mb&&_mb.q&&(_mb.s||'sl')===_cs)_mn++;}
+    h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm">当前科目 <b>'+esc(subName(_cs))+'</b>：多选 '+_mn+' 道 · '+mUniqN(_cs)+' 个问法。闯关从本科全部多选里混抽 10 道，同一场不重复问法。</div></div>';
+    h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>评分参考</b>：10 道全对满分 10 分。8 分以上算熟练，5 分上下是及格线；低于 5 分建议先回「多选专项 · 按章练」把薄弱章过一遍再来。</div></div>';
+    h+='<button class="btn" style="width:100%;margin-top:12px" data-mspa="1">开始闯关（'+esc(subName(curSub()))+' 混抽）</button>';
+    return h;
+  }
+  if(mspOver()){
+    var acc=MSP.used?Math.round(MSP.right/MSP.used*100):0;
+    h+='<div class="hd"><h1>闯关结束</h1><span class="v">'+(MSP.left<=0?'时间到':'已做完')+'</span></div>';
+    h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+MSP.score.toFixed(1)+'</div><div class="sm muted">答题 '+MSP.used+' 道 · 全对 '+MSP.right+' 道 · 全对率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+MSP.best+'</div></div>';
+    var _lvl=MSP.score>=8?['很稳','这个速度上考场够了，继续保持读题的准度。']:MSP.score>=5?['及格','节奏没问题，再压一压每题读题时间就能上 8 分。']:['偏慢','先回「按章练」把这几章的问法过一遍，再来刷速度。'];
+    h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lvl[0]+'</b>　'+_lvl[1]+'</div></div>';
+    h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspa="1">再来一次</button>';
+    h+='<button class="btn line" style="width:100%" data-go="#/mq">回多选专项</button>';
+    return h;
+  }
+  var q=mspGet();if(!q){MSP.on=false;return vMSP();}
+  h+='<div class="hd"><h1 style="font-size:16px">闯关 '+(MSP.i+1)+' / '+MSP.list.length+'</h1><span class="v" id="msp-tmr" style="font-weight:800;color:'+(MSP.left<=10?'#dc2626':'#0e7490')+'">'+MSP.left+'s</span></div>';
+  h+='<div class="bar" style="margin-bottom:14px"><i style="width:'+Math.round(MSP.i/MSP.list.length*100)+'%"></i></div>';
+  h+='<div class="card"><div style="font-size:15.5px;font-weight:700;line-height:1.6;margin-bottom:14px">'+esc(q.q)+'</div>';
+  for(var o=0;o<q.o.length;o++){
+    var on=MSP.sel.indexOf(o)>-1,cls='opt';
+    if(MSP.res){if(q.a.indexOf(o)>-1)cls+=' right';else if(on)cls+=' wrong';}
+    else if(on)cls+=' sel';
+    h+='<button class="'+cls+'" data-mp="'+o+'"><span class="k">'+('ABCDE'[o]||'?')+'</span>'+esc(q.o[o])+'</button>';
+  }
+  if(!MSP.res){
+    h+='<div class="tiny muted" style="margin-top:10px">可多选；少选每项 0.5 分，错选整题 0 分。</div>';
+    h+='<button class="btn" style="width:100%;margin-top:12px" data-mps="1">提交（已选 '+MSP.sel.length+' 项）</button>';
+  }else{
+    var okm=MSP.res.full;
+    h+='<div class="card" style="margin-top:12px;padding:12px 14px;background:'+(okm?'#f1f9f5':'#fdf2f2')+';border:1px solid '+(okm?'#cfe8dc':'#f3d6d6')+';line-height:1.85"><div class="sm"><b>'+(okm?'全对 +1':'得 '+MSP.res.pt+' 分')+'</b>　正确答案 '+MSP.res.ans.map(function(x){return 'ABCDE'[x]||'?';}).join('')+'</div><div class="sm muted" style="margin-top:6px">'+esc(q.e)+'</div></div>';
+    h+='<button class="btn" style="width:100%;margin-top:12px" data-mpn="1">'+(MSP.i+1>=MSP.list.length?'看成绩':'下一题（剩 '+MSP.left+' 秒）')+'</button>';
+  }
+  h+='</div>';
+  return h;
+}
 
 /* ============ 限时 ============ */
 var TIMER={id:null,left:0};
@@ -2587,6 +2672,7 @@ function render(){
   if(MK.on)syncMK();
   var hash=location.hash.replace(/^#\/?/,'')||'home';
   var parts=hash.split('/'),v=parts[0],id=parts[1];
+  if(v!=='msp'&&MSP.on)mspReset();
   var html='';
   if(v==='home')html=vHome();
   else if(v==='plan')html=vPlan();
@@ -2611,6 +2697,7 @@ function render(){
   else if(v==='exam')html=vExam();
   else if(v==='quiz')html=vQuiz();
   else if(v==='mq')html=vMQuiz();
+  else if(v==='msp')html=vMSP();
   else if(v==='zt')html=vZT();
   else html=vHome();
   if(M.on&&!M.done&&!(v==='case'&&id===M.id)){stopMO();M.on=false;}
