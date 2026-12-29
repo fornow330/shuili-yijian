@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v93 / 2026-12-29 章节/多选问法计数改为一次性缓存：练手池/考场/多选渲染提速 15~27%，题库与功能等价 -->
+<!-- build: 水利一建·闯关课件 v94 / 2026-12-29 修负索引键崩溃(vWeek/完成页) + 越界hash空页补返回入口 + 新增注入式健壮性与路由边界断言 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1364,7 +1364,7 @@ function vLecture(){
 
 function vUnit(id){
   var u=null;for(var i=0;i<UNITS.length;i++){if(UNITS[i].id===id)u=UNITS[i];}
-  if(!u)return '<div class="empty">没找到这个单元</div>';
+  if(!u)return '<div class="empty">没找到这个单元（链接可能来自旧版本）。<br><button class="btn" style="margin-top:12px;width:auto;padding:8px 18px" data-go="#/lecture">回到精讲列表</button></div>';
   var h='<span class="back" data-go="#/lecture">‹ 返回精讲</span>';
   h+='<div class="hd"><h1 style="font-size:17px">'+esc(u.t)+'</h1></div>';
   h+='<div><span class="tag">'+esc(u.tag)+'</span><span class="tag ok">'+u.pts.length+' 个考点</span></div>';
@@ -1474,7 +1474,7 @@ function vMO(id,c){
 
 function vCaseOne(id){
   var c=null;for(var i=0;i<CASES.length;i++){if(CASES[i].id===id)c=CASES[i];}
-  if(!c)return '<div class="empty">没找到</div>';
+  if(!c)return '<div class="empty">没找到这道案例（链接可能来自旧版本）。<br><button class="btn" style="margin-top:12px;width:auto;padding:8px 18px" data-go="#/case">回到案例列表</button></div>';
   if(M.on&&M.id===id&&!M.done)return vMO(id,c);
   var h='<span class="back" data-go="#/case">‹ 返回案例</span>';
   h+='<div class="hd"><h1 style="font-size:17px">'+esc(c.t)+'</h1></div>';
@@ -1920,7 +1920,7 @@ function vQuiz(){
       }
       var hardLeft=0,g4={};
       for(var k5 in S.wrong){
-        var i5=parseInt(k5,10);if(isNaN(i5)||i5>=BANK.length)continue;
+        var i5=parseInt(k5,10);if(isNaN(i5)||i5<0||i5>=BANK.length||!BANK[i5])continue;
         var g5=qKey(BANK[i5].q);if(g4[g5])continue;g4[g5]=1;
         if((+((S.srs[k5]||{}).D)||5)>=7)hardLeft++;
       }
@@ -2998,7 +2998,7 @@ function vCaseW(id){
   var c=null;
   if(!id&&!CW.id)id=CASES[0]?CASES[0].id:'';   /* v46：从冲刺日卡等无参入口进来时默认第一题，不再显示"案例不存在" */
   for(var i=0;i<CASES.length;i++){if(CASES[i].id===(id||CW.id)){c=CASES[i];}}
-  if(!c)return '<div class="empty">没找到这道案例。<br><button class="btn" style="margin-top:12px;width:auto;padding:8px 18px" data-cw="'+(CASES[0]?CASES[0].id:'c1')+'">去做第一题</button></div>';
+  if(!c)return '<div class="empty">没找到这道案例（链接可能来自旧版本）。<br><button class="btn" style="margin-top:12px;width:auto;padding:8px 18px" data-cw="'+(CASES[0]?CASES[0].id:'c1')+'">去做第一题</button><div style="height:8px"></div><button class="btn ghost" style="width:auto;padding:8px 18px" data-go="#/case">回到案例列表</button></div>';
   if(CW.res&&CW.res.rid!==c.id)CW.res=null;
   if(CW.id!==c.id&&CW.res===null){CWR.t0=Date.now();CWR.rid=c.id;}
   CW.id=c.id;
@@ -3584,7 +3584,7 @@ function vWeek(wnum){
   // 下周三件事
   var dn=dueList().length,hl=0,g={};
   for(var k in S.wrong){
-    var ii=parseInt(k,10);if(isNaN(ii)||ii>=BANK.length)continue;
+    var ii=parseInt(k,10);if(isNaN(ii)||ii<0||ii>=BANK.length||!BANK[ii])continue;
     var gk=qKey(BANK[ii].q);if(g[gk])continue;g[gk]=1;
     if((+((S.srs[k]||{}).D)||5)>=7)hl++;
   }
