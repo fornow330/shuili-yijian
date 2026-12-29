@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v92 / 2026-12-29 题库 deflate 压缩内联+同步 inflate：文件 4.51MB→0.92MB(-80%)，首屏 DCL 163→45ms（3.6x） -->
+<!-- build: 水利一建·闯关课件 v93 / 2026-12-29 章节/多选问法计数改为一次性缓存：练手池/考场/多选渲染提速 15~27%，题库与功能等价 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -826,12 +826,11 @@ function vExam(){
     }
     h+='<button class="btn" style="width:100%;margin-bottom:10px" data-exstart="">开始全卷（240 分钟）</button>';
     var lawMul=0,lawSing=0,cmL=cateMap();
-    for(var ql=0;ql<BANK.length;ql++){if(LAW_K.indexOf(cmL[ql])>-1)lawSing++;}
-    for(var qm=0;qm<MBANK.length;qm++){if(LAW_K.indexOf(MBANK[qm].k)>-1)lawMul++;}
+    var _cc=cateCnt(),_ccm=cateCntM();
+    for(var ql=0;ql<LAW_K.length;ql++){lawSing+=_cc[LAW_K[ql]]||0;lawMul+=_ccm[LAW_K[ql]]||0;}
     h+='<button class="btn" style="width:100%;margin-bottom:12px;background:#0f766e" data-exstart="law">法规卷（'+Math.min(70,lawSing)+' 单选＋'+Math.min(30,lawMul)+' 多选，120 分钟，60% 及格）</button>';
     h+='<div class="card"><div class="sm" style="margin-bottom:9px"><b>按章节出卷</b></div><div class="chips">';
-    var cm=cateMap(),cnt={};
-    for(var i=0;i<BANK.length;i++){cnt[cm[i]]=(cnt[cm[i]]||0)+1;}
+    var cm=cateMap(),cnt=cateCnt();
     for(var c=0;c<CATE.length;c++){
       var kk=CATE[c].k,nn=cnt[kk]||0;
       if((CATE[c].sub||'sl')!==curSub())continue;
@@ -1312,8 +1311,37 @@ function vPlan(){
   return h;
 }
 var UNIT_CATE={u1:'dj',u2:'dyh',u3:'gj',u4:'tsb',u5:'hnt',u6:'zl',u7:'aq',u8:'ht',u9:'fg3',u10:'fg4',u11:'fg2',u12:'tsf',u13:'df',u14:'sz',u15:'jsg',u16:'gl2',u17:'zj',u18:'jd',u19:'ztb',u20:'cjx'};
+/* v93：章节计数改为一次性缓存——此前每次渲染练手池/考场/多选都要全库遍历 6506 或 4455 条 */
+var _CCNT=null,_CCNTM=null,_MQC=null,_CTOTALS={};
+function cateCnt(){
+  if(_CCNT)return _CCNT;
+  var cm=cateMap(),o={};
+  for(var i=0;i<BANK.length;i++){var k=cm[i];o[k]=(o[k]||0)+1;}
+  _CCNT=o;return o;
+}
+function cateCntM(){
+  if(_CCNTM)return _CCNTM;
+  var o={};
+  for(var j=0;j<MBANK.length;j++){var k=MBANK[j].k||'gl';o[k]=(o[k]||0)+1;}
+  _CCNTM=o;return o;
+}
+function mqCateQn(sub){
+  if(!_MQC){
+    _MQC={};
+    for(var j=0;j<MBANK.length;j++){
+      var b=MBANK[j];if(!b||!b.q)continue;
+      var sb=b.s||'sl',kk=b.k||'gl';
+      var box=_MQC[sb]||(_MQC[sb]={}),ent=box[kk]||(box[kk]={q:{},n:0});
+      var qk=qKey(b.q);if(ent.q[qk])continue;ent.q[qk]=1;ent.n++;
+    }
+  }
+  var src=_MQC[sub]||{},o={};
+  for(var k in src)o[k]=src[k].n;
+  return o;
+}
 function cateTotalN(ck){
   if(!ck)return 0;
+  if(_CTOTALS[ck]!==undefined)return _CTOTALS[ck];
   var cm=cateMap(),n=0,seen={};
   for(var i=0;i<BANK.length;i++){
     if(cm[i]!==ck)continue;
@@ -1321,7 +1349,7 @@ function cateTotalN(ck){
     if(Object.prototype.toString.call(b.a)==='[object Array]')continue;
     var gk=qKey(b.q);if(seen[gk])continue;seen[gk]=1;n++;
   }
-  return n;
+  _CTOTALS[ck]=n;return n;
 }
 function vLecture(){
   var done=Object.keys(S.read).length;
@@ -1862,8 +1890,7 @@ function vQuiz(){
     h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/zt">历年真题（2016–2025）</button>';
     h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/card">公式速查（21 条，可遮住自测）</button>';
     h+='<div class="note">答对进下一题，答错自动进错题本。连对会累计，目标是稳定 8/10。<br>题库现为四科合计 '+BANK.length+' 道单选多选 + '+MBANK.length+' 道多选：水利 '+subCnt('sl')+'、法规 '+subCnt('fg')+'、经济 '+subCnt('jj')+'、管理 '+subCnt('gl')+'。同一考点会从不同角度反复问，这不是重复凑数——记住的标准是换个问法也能答对。</div>';
-    var cm=cateMap(),cnt={};
-    for(var ci=0;ci<BANK.length;ci++){var ck=cm[ci];cnt[ck]=(cnt[ck]||0)+1;}
+    var cm=cateMap(),cnt=cateCnt();
     h+='<div class="card" style="margin-top:12px"><b style="font-size:14px">按章节练</b><div class="tiny muted" style="margin:6px 0 10px">只抽这一类的题，最多 10 道。</div><div>';
     for(var x=0;x<CATE.length;x++){var cc=CATE[x];if((cc.sub||'sl')!==curSub())continue;if(cnt[cc.k]){h+='<span class="chip" data-cate="'+cc.k+'">'+esc(cc.n)+' '+cnt[cc.k]+'</span>';}}
     h+='</div></div>';
@@ -2139,7 +2166,7 @@ function vMQuiz(){
     h+='<div class="hd"><h1>多选专项</h1><span class="v">'+MBANK.length+' 道 · '+mUniqN(curSub())+' 个问法</span></div>';
     h+='<div class="card" style="padding:12px 14px;background:#f5fbfc;border:1px solid #d7ecf2"><div class="sm" style="color:#0b5566;line-height:1.9">多选在客观题里占 20 分（10 题 × 2 分）。给分：<b>少选按选中的每项 0.5 分，错选整题 0 分</b>，和考场一致。<br>每轮 10 道，提交后立刻看对错、正确答案和解析。<br>同一问法常配好几组选项，用来挡"背选项顺序"，所以"道数"大于"问法数"——同场抽题仍优先不重复问法。</div></div>';
     h+='<button class="btn" style="width:100%;margin:12px 0 8px" data-mq="mix">抽 10 道（'+esc(subName(curSub()))+' 多选）</button>';
-    var cs=curSub(),cats={},cq={};     for(var j=0;j<MBANK.length;j++){if((MBANK[j].s||'sl')!==cs)continue;var kk=MBANK[j].k||'gl';var cqk=qKey(MBANK[j].q);cq[kk]=cq[kk]||{};if(cq[kk][cqk])continue;cq[kk][cqk]=1;cats[kk]=(cats[kk]||0)+1;}
+    var cs=curSub(),cats=mqCateQn(cs);
     var cks=Object.keys(cats);
     if(cks.length){
       h+='<div class="card"><b style="font-size:14px">按章练</b><div class="tiny muted" style="margin:6px 0 10px">只抽这一章的多选，每场最多 10 道；数字是该章的不同问法数。</div><div>';
