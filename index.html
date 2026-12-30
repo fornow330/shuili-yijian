@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v104 / 2026-12-30 给多选最薄三章各补 8 道（招标投标 ztb 14→22、法规综合 fg 14→22、合同与索赔 ht 15→23），全部换问法、带具体数字场景；多选 4557→4581 条、唯一问法 1165→1189、各科合计 1178→1202，追加在 MBANK 末尾不动历史索引；vs87/vs91/vs93/vs99 基线同步平移，新增断言 vs105 20 项 -->
+<!-- build: 水利一建·闯关课件 v105 / 2026-12-30 新增「闯关总榜」页面（#/rank）：多选限时闯关 / 单选极速 / 错题极速清三种模式的最好成绩、场次、最高连击、最好正确率并排展示，空记录显示去玩一局；纯读不改存档，练手池直达入口；新增断言 vs106 14 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1911,6 +1911,7 @@ function vQuiz(){
     for(var x=0;x<CATE.length;x++){var cc=CATE[x];if((cc.sub||'sl')!==curSub())continue;if(cnt[cc.k]){h+='<span class="chip" data-cate="'+cc.k+'">'+esc(cc.n)+' '+cnt[cc.k]+'</span>';}}
     h+='</div></div>';
     h+='<button class="btn" style="width:100%;margin-top:12px;background:#0e7490" data-go="#/spq">⚡ 极速闯关 · 60 秒 15 道单选（计分）</button>';
+    h+='<button class="btn ghost" style="width:100%;margin-top:9px" data-go="#/rank">🏆 闯关总榜（多选闯关 / 极速 / 错题清）</button>';
     h+='<div class="grid2" style="margin-top:12px"><button class="btn ghost" data-timed="1">限时刷题 · 45 秒/题</button><button class="btn ghost" data-mq="mix">多选专项</button></div>';
     h+='<button class="btn line" style="width:100%;margin-top:8px" data-mode="mix">常规练手 · 10 题不计时</button>';
     var wb=wrongByCate(),wk=Object.keys(wb);
@@ -2483,6 +2484,35 @@ function vSQ(){
   return h;
 }
 
+function vRank(){
+  var m1=S.msp||{},m2=S.spq||{},m3=S.spqw||{};
+  var rows=[
+    ['多选限时闯关','#/msp','10 道多选 · 60 秒',m1,'多选从本科混抽，答完即看判分与解析'],
+    ['单选极速闯关','#/spq','15 道单选 · 60 秒',m2,'本科单选混抽，只测速度、不计正确率'],
+    ['错题极速清','#/spqw','单选错题 · 60 秒',m3,'只清错题，答对即记一次复习通过']
+  ];
+  var h='<span class="back" data-go="#/quiz">‹ 返回练手池</span>';
+  h+='<div class="hd"><h1>闯关总榜</h1><span class="v">三种限时模式</span></div>';
+  var totPlays=0,totBest=0;
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i],d=r[3]||{};
+    var best=Math.round(+d.best||0),plays=Math.round(+d.plays||0);
+    totPlays+=plays;if(best>0)totBest+=1;
+    h+='<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:14.5px">'+esc(r[0])+'</b><span class="tiny muted">'+esc(r[2])+'</span></div>';
+    if(!plays){
+      h+='<div class="tiny muted" style="margin-top:9px;line-height:1.8">还没玩过。<br>'+esc(r[4])+'。</div>';
+      h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-go="'+r[1]+'">去玩一局</button>';
+    }else{
+      h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+best+'</div><div class="t">最好成绩</div></div><div class="stat"><div class="n">'+plays+'</div><div class="t">已玩场次</div></div></div>';
+      h+='<div class="tiny muted" style="margin-top:9px">最高连击 '+Math.round(+d.bestStreak||0)+'　最好正确率 '+Math.round(+d.bestAcc||0)+'%</div>';
+      h+='<button class="btn line" style="width:100%;margin-top:10px" data-go="'+r[1]+'">再来一局</button>';
+    }
+    h+='</div>';
+  }
+  h+='<div class="card" style="padding:13px;line-height:1.9;background:#f5fbfc;border:1px solid #d7ecf2"><div class="tiny muted" style="color:#0b5566">三种模式的计分口径不同（多选按少选给半分、单选每道 1 分），分数不直接相加，各自看自己的最好成绩。合计已玩 <b>'+totPlays+'</b> 场，其中 '+totBest+' 种模式已有记录。</div></div>';
+  return h;
+}
+
 /* ============ 限时 ============ */
 var TIMER={id:null,left:0};
 function fmtT(n){var m=Math.floor(n/60),s=n%60;return m+':'+('0'+s).slice(-2);}
@@ -2869,6 +2899,7 @@ function render(){
   else if(v==='msp')html=vMSP();
   else if(v==='spq')html=vSQ();
   else if(v==='spqw')html=vSQ();
+  else if(v==='rank')html=vRank();
   else if(v==='zt')html=vZT();
   else html=vHome();
   if(M.on&&!M.done&&!(v==='case'&&id===M.id)){stopMO();M.on=false;}
