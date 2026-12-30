@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v109 / 2026-12-30 补多选两章：成本控制 gl5（72 道仅 23 问法）23→31、经济效果评价 jj2（58 道仅 23 问法）23→31（各 8 道「某……工程」场景题，含赢得值 SV/CV/SPI/CPI 与 FNPV/IRR/盈亏平衡/敏感度系数实算，答案 2 正确 14 + 3 正确 2）；多选 4637→4653 条、唯一问法 1245→1261、各科合计 1258→1274；追加在 MBANK 末尾，vs87/vs91/vs93/vs99 基线同步平移、vs109 总量改下界，新增断言 vs110 18 项 -->
+<!-- build: 水利一建·闯关课件 v110 / 2026-12-30 玩法：多选限时闯关新增「按章限定」变体（#/msp 页列出本科各章 chips + 该章可抽题量，点章即只抽该章 10 道 60 秒，规则与混抽一致；mspStart 收 cate 参数、MSP 增 cate 字段、mspReset 清场、跨科目章码自动切科目；进行中/结算页显示本场范围，再来一次沿用同一章）；不新增存档字段、成绩口径不变；新增断言 vs111 20 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2230,7 +2230,9 @@ document.addEventListener('click',function(e){
   var ztp=t.closest('[data-ztp]');
   if(ztp){startZTPaper(MQ.src==='ztd'?MQ.ztY:ZS.y,MQ.src==='ztd'?MQ.ztS:ZS.s);return;}
   var mspa=t.closest('[data-mspa]');
-  if(mspa){mspStart();return;}
+  if(mspa){mspStart(MSP.cate||'');return;}
+  var mspc=t.closest('[data-mspc]');
+  if(mspc){mspStart(mspc.getAttribute('data-mspc')||'');return;}
   var mp=t.closest('[data-mp]');
   if(mp){if(MSP.res)return;var mpi=parseInt(mp.getAttribute('data-mp'),10);var mpp=MSP.sel.indexOf(mpi);if(mpp>-1)MSP.sel.splice(mpp,1);else MSP.sel.push(mpi);render();return;}
   var mps=t.closest('[data-mps]');
@@ -2257,12 +2259,14 @@ document.addEventListener('click',function(e){
 
 
 /* ===== v99 多选限时闯关：60 秒连做 10 道多选（混抽当前科目） ===== */
-var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0};
+var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,cate:''};
 function mspStop(){if(MSP.id){clearInterval(MSP.id);MSP.id=null;}}
-function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;MSP.saved=false;MSP.prevBest=0;}
-function mspStart(){
+function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;MSP.saved=false;MSP.prevBest=0;MSP.cate='';}
+function mspStart(cate){
   var sub=curSub(),pool=[];
-  for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;pool.push(i);}
+  MSP.cate=String(cate||'');
+  if(MSP.cate){for(var c0=0;c0<MBANK.length;c0++){var b0=MBANK[c0];if(b0&&(b0.k||'')===MSP.cate&&(b0.s||'sl')!==sub){sub=b0.s||'sl';S.curSub=sub;break;}}}
+  for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;if(MSP.cate&&(b.k||'')!==MSP.cate)continue;pool.push(i);}
   if(!pool.length){mspReset();return;}
   mspStop();
   MSP.on=true;MSP.list=mPickN(pool,10);MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;
@@ -2313,11 +2317,20 @@ function vMSP(){
     var _hs=S.msp||{};
     if(+_hs.plays)h+='<div class="tiny muted" style="margin-top:10px;text-align:center">历史最好 '+(+(_hs.best||0)).toFixed(1)+' 分 · 最好全对率 '+(_hs.bestAcc||0)+'% · 最高连击 '+(+(_hs.bestStreak||0))+' · 已闯 '+(+_hs.plays)+' 次</div>';
     h+='<button class="btn" style="width:100%;margin-top:12px" data-mspa="1">开始闯关（'+esc(subName(curSub()))+' 混抽）</button>';
+    var _cl=[],_cm={};
+    for(var _ci=0;_ci<MBANK.length;_ci++){var _cb=MBANK[_ci];if(!_cb||!_cb.q||(_cb.s||'sl')!==curSub())continue;var _ck=_cb.k||'gl';if(!_cm[_ck]){_cm[_ck]=1;_cl.push(_ck);}else _cm[_ck]++;}
+    _cl.sort(function(a,b){return _cm[b]-_cm[a];});
+    if(_cl.length){
+      h+='<div class="card" style="margin-top:10px;padding:14px"><b style="font-size:14px">按章限定 · 60 秒</b><div class="tiny muted" style="margin:6px 0 10px">只抽这一章的多选，每场最多 10 道，规则和上面一样。数字是该章可抽题量。</div><div>';
+      for(var _cj=0;_cj<_cl.length;_cj++){h+='<span class="chip" data-mspc="'+_cl[_cj]+'">'+esc(cateName(_cl[_cj]))+' '+_cm[_cl[_cj]]+'</span>';}
+      h+='</div></div>';
+    }
     return h;
   }
   if(mspOver()){
     var acc=MSP.used?Math.round(MSP.right/MSP.used*100):0;
     h+='<div class="hd"><h1>闯关结束</h1><span class="v">'+(MSP.left<=0?'时间到':'已做完')+'</span></div>';
+    if(MSP.cate)h+='<div class="tiny muted" style="margin:-6px 0 10px">本场范围：'+esc(cateName(MSP.cate))+'（按章限定）</div>';
     h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+MSP.score.toFixed(1)+'</div><div class="sm muted">答题 '+MSP.used+' 道 · 全对 '+MSP.right+' 道 · 全对率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+MSP.best+'</div><div class="tiny muted" style="margin-top:10px">历史最好 '+(+(((S.msp||{}).best)||0)).toFixed(1)+' 分'+(MSP.score>MSP.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lvl=MSP.score>=8?['很稳','这个速度上考场够了，继续保持读题的准度。']:MSP.score>=5?['及格','节奏没问题，再压一压每题读题时间就能上 8 分。']:['偏慢','先回「按章练」把这几章的问法过一遍，再来刷速度。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lvl[0]+'</b>　'+_lvl[1]+'</div></div>';
@@ -2326,7 +2339,7 @@ function vMSP(){
     return h;
   }
   var q=mspGet();if(!q){MSP.on=false;return vMSP();}
-  h+='<div class="hd"><h1 style="font-size:16px">闯关 '+(MSP.i+1)+' / '+MSP.list.length+'</h1><span class="v" id="msp-tmr" style="font-weight:800;color:'+(MSP.left<=10?'#dc2626':'#0e7490')+'">'+MSP.left+'s</span></div>';
+  h+='<div class="hd"><h1 style="font-size:16px">闯关 '+(MSP.i+1)+' / '+MSP.list.length+' · '+esc(MSP.cate?cateName(MSP.cate):'混抽')+'</h1><span class="v" id="msp-tmr" style="font-weight:800;color:'+(MSP.left<=10?'#dc2626':'#0e7490')+'">'+MSP.left+'s</span></div>';
   h+='<div class="bar" style="margin-bottom:14px"><i style="width:'+Math.round(MSP.i/MSP.list.length*100)+'%"></i></div>';
   h+='<div class="card"><div style="font-size:15.5px;font-weight:700;line-height:1.6;margin-bottom:14px">'+esc(q.q)+'</div>';
   for(var o=0;o<q.o.length;o++){
