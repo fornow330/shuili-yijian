@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v121 / 2026-12-31 按「章题数/问法数」比值补多选：安全与环保 fg5（129 道 29 问法，4.45）29→37、招标投标 fg3（157 道 36 问法，4.36）36→44、进度控制 gl3（169 道 39 问法，4.33）39→47，各 8 道带数字场景题（安全费 160 万/3 死事故 1 小时上报/基坑 6m/防护用品 320 套/弃渣 12 万 m³、估算价 5000 万保证金/7 人评标委员会/投标准备期 20 日、等节奏流水 (5+3−1)×4=28 天/BCWS 1200 万 SV−200 万、停工 40 天）；多选 4733→4757 条、唯一问法 1341→1365、各科合计 1354→1378；新增断言 vs122 21 项，基线 vs91/vs119/vs120/vs121 同步更新 -->
+<!-- build: 水利一建·闯关课件 v122 / 2026-12-31 「连对回时」从多选限时扩到单选两个限时模式：极速闯关 与 错题极速清（连对第 2 道起每答对 +2 秒、单场封顶 +15 秒、剩余封顶 75 秒，答错即断），两处规则卡写明参数、结算页显示本场续时；SQ 新增场内态 bonus（reset 与开场归零、不进存档）；顺手去掉 vMSP 结算里重复扫 log 的错题计数循环；新增断言 vs123 20 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2415,7 +2415,7 @@ function vMSP(){
     var _lvl=MSP.score>=8?['很稳','这个速度上考场够了，继续保持读题的准度。']:MSP.score>=5?['及格','节奏没问题，再压一压每题读题时间就能上 8 分。']:['偏慢','先回「按章练」把这几章的问法过一遍，再来刷速度。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lvl[0]+'</b>　'+_lvl[1]+'</div></div>';
     if(MSP.log&&MSP.log.length){
-      var _wn=0;for(var _wi=0;_wi<MSP.log.length;_wi++)if(!MSP.log[_wi].full)_wn++;
+      /* v122：错题数在结算开头已算过一次（_wn），这里直接复用，不再重复扫一遍 log */
       h+='<details class="card" style="margin-top:10px;padding:12px 14px"><summary style="cursor:pointer;font-size:14px;font-weight:700">本场回顾 · '+MSP.log.length+' 道，错 '+_wn+' 道</summary><div style="margin-top:8px">';
       for(var _wj=0;_wj<MSP.log.length;_wj++){
         var _it=MSP.log[_wj],_b=MBANK[_it.id]||{};
@@ -2460,9 +2460,9 @@ function vMSP(){
 
 
 /* ===== v101 单选极速闯关：60 秒 15 道单选，独立计分 + 成绩落盘 ===== */
-var SQ={on:false,list:[],i:0,right:0,sel:-1,res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,mode:'',cleaned:0,log:[]};
+var SQ={on:false,list:[],i:0,right:0,sel:-1,res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,mode:'',cleaned:0,log:[],bonus:0};
 function sqStop(){if(SQ.id){clearInterval(SQ.id);SQ.id=null;}}
-function sqReset(){sqStop();SQ.on=false;SQ.list=[];SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;SQ.saved=false;SQ.prevBest=0;SQ.mode='';SQ.cleaned=0;SQ.log=[];}
+function sqReset(){sqStop();SQ.on=false;SQ.list=[];SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;SQ.saved=false;SQ.prevBest=0;SQ.mode='';SQ.cleaned=0;SQ.log=[];SQ.bonus=0;}
 function sqPool(mode){
   var pool=[];
   if(mode==='wrong'){
@@ -2488,7 +2488,7 @@ function sqStart(mode){
   var list=pickN(shuffleArr(pool.slice()),15);if(!list.length){sqReset();return;}
   sqStop();
   SQ.on=true;SQ.list=list;SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;
-  SQ.mode=mode;SQ.cleaned=0;SQ.log=[];
+  SQ.mode=mode;SQ.cleaned=0;SQ.log=[];SQ.bonus=0;
   SQ.saved=false;SQ.prevBest=((mode==='wrong'?S.spqw:S.spq)&&+((mode==='wrong'?S.spqw:S.spq).best))||0;
   SQ.id=setInterval(function(){
     if(!SQ.on){sqStop();return;}
@@ -2526,7 +2526,9 @@ function sqPick(o){
   SQ.used++;
   /* v116：本场回顾只存内存（不写盘、不进错题本、不计总正确率），与 v102「极速闯关不污染统计」的口径保持一致 */
   try{if(SQ.log.length<30)SQ.log.push({id:g.qi,ok:ok,pick:o});}catch(e){}
-  if(ok){SQ.right++;SQ.streak++;if(SQ.streak>SQ.best)SQ.best=SQ.streak;SQ.score+=1;}else SQ.streak=0;
+  if(ok){SQ.right++;SQ.streak++;if(SQ.streak>SQ.best)SQ.best=SQ.streak;SQ.score+=1;
+    /* v122：与多选限时闯关同一套回时规则——连对第 2 道起每答对一题 +2 秒，单场累计封顶 15 秒、剩余封顶 75 秒 */
+    if(SQ.streak>=2&&(SQ.bonus||0)<15){var _sbn=Math.min(2,15-(SQ.bonus||0));SQ.bonus=(SQ.bonus||0)+_sbn;SQ.left=Math.min(SQ.left+_sbn,75);}}else SQ.streak=0;
   /* v103：错题清单选里，答对按遗忘曲线记一次复习通过（skipSave，结算时统一落盘） */
   if(SQ.mode==='wrong'&&ok){
     try{var _mk=markRight(g.qi,true);if(_mk!==false&&_mk!=='new')SQ.cleaned++;}catch(e){}
@@ -2541,7 +2543,7 @@ function vSQ(){
   if(!SQ.on){
     if(_wr){
       h+='<div class="hd"><h1>错题极速清</h1><span class="v">60 秒 · 单选错题</span></div>';
-      h+='<div class="card" style="padding:14px;line-height:1.95"><div class="sm">规则：只从<b>单选错题</b>里抽题，60 秒倒计时，点选项即判。答对 1 分、答错 0 分。和普通极速闯关不同的是：这里<b>答对会按遗忘曲线记一次复习通过</b>（稳定度变长、到期日后移），连对足够多次就从错题本毕业——边测速度边清本子。</div></div>';
+      h+='<div class="card" style="padding:14px;line-height:1.95"><div class="sm">规则：只从<b>单选错题</b>里抽题，60 秒倒计时，点选项即判。答对 1 分、答错 0 分。和普通极速闯关不同的是：这里<b>答对会按遗忘曲线记一次复习通过</b>（稳定度变长、到期日后移），连对足够多次就从错题本毕业——边测速度边清本子。<br>连对 2 道起开始回时：此后每答对一题 <b>+2 秒</b>，单场最多回 <b>15 秒</b>（剩余封顶 75 秒）。</div></div>';
       var _pw=sqPool('wrong').length;
       if(!_pw){
         h+='<div class="card" style="text-align:center;padding:22px 16px;margin-top:10px"><div class="sm muted">单选错题是空的，先去刷几道，答错的会自动进来。</div></div>';
@@ -2555,7 +2557,7 @@ function vSQ(){
       return h;
     }
     h+='<div class="hd"><h1>极速闯关</h1><span class="v">60 秒 · 15 道单选</span></div>';
-    h+='<div class="card" style="padding:14px;line-height:1.95"><div class="sm">规则：60 秒倒计时，能答几道答几道。单选点选项即判，答对 1 分、答错 0 分，满分 15 分。时间到自动结算，本次最高连击单独记。<b>本模式的答题不计入总正确率与遗忘曲线</b>，只测速度。</div></div>';
+    h+='<div class="card" style="padding:14px;line-height:1.95"><div class="sm">规则：60 秒倒计时，能答几道答几道。单选点选项即判，答对 1 分、答错 0 分，满分 15 分。时间到自动结算，本次最高连击单独记。<b>本模式的答题不计入总正确率与遗忘曲线</b>，只测速度。<br>连对 2 道起开始回时：此后每答对一题 <b>+2 秒</b>，单场最多回 <b>15 秒</b>（剩余封顶 75 秒）——答得准才有加时。</div></div>';
     var _cs2=curSub(),_pn=sqPool().length;
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm">当前科目 <b>'+esc(subName(_cs2))+'</b>：可抽单选 '+_pn+' 道。闯关从本科全部单选里混抽 15 道，同一场不重复问法。</div></div>';
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>评分参考</b>：15 道全对满分。12 分以上算熟练（平均 5 秒一题还全对），8 分上下是及格线；低于 8 分说明读题慢或选项辨析不稳，建议先回「按章练」过问法。</div></div>';
@@ -2568,7 +2570,7 @@ function vSQ(){
     var acc=SQ.used?Math.round(SQ.right/SQ.used*100):0;
     var _bk=(SQ.mode==='wrong')?(S.spqw||{}):(S.spq||{});
     h+='<div class="hd"><h1>'+(SQ.mode==='wrong'?'清题结束':'闯关结束')+'</h1><span class="v">'+(SQ.left<=0?'时间到':'已做完')+'</span></div>';
-    h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+SQ.score+'</div><div class="sm muted">答题 '+SQ.used+' 道 · 答对 '+SQ.right+' 道 · 正确率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+SQ.best+'</div>'+(SQ.mode==='wrong'?'<div class="sm" style="margin-top:6px;color:#0f766e">其中 <b>'+SQ.cleaned+'</b> 道已记一次复习通过（到期日后移）</div>':'')+'<div class="tiny muted" style="margin-top:10px">历史最好 '+Math.round(+(_bk.best||0))+' 分'+(SQ.score>SQ.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
+    h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+SQ.score+'</div><div class="sm muted">答题 '+SQ.used+' 道 · 答对 '+SQ.right+' 道 · 正确率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+SQ.best+(SQ.bonus?('　·　连对回时又续了 <b>'+SQ.bonus+' 秒</b>'):'')+'</div>'+(SQ.mode==='wrong'?'<div class="sm" style="margin-top:6px;color:#0f766e">其中 <b>'+SQ.cleaned+'</b> 道已记一次复习通过（到期日后移）</div>':'')+'<div class="tiny muted" style="margin-top:10px">历史最好 '+Math.round(+(_bk.best||0))+' 分'+(SQ.score>SQ.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lv=SQ.score>=12?['很稳','平均 4 秒一题还能全对，考场上这个速度足够留出检查时间。']:SQ.score>=8?['及格','速度已经上手，把错的那几题的问法回「按章练」再过一遍就能上 12 分。']:['偏慢','先别求快：回「按章练」把本科问法过一遍，速度是熟练的自然结果。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lv[0]+'</b>　'+_lv[1]+'</div></div>';
     if(SQ.mode==='wrong'){var _left=sqPool('wrong').length;
