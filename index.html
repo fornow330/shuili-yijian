@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v123 / 2026-12-31 按「章题数/问法数」比值挑还未补过的三章补 24 道带数字场景题 —— 法规 fg4 合同与劳动 8 道（违约金上限 400 万、120 人劳动合同、工伤 90 天、300 人劳务分包、停工 45 天索赔、1200 万仲裁、3 年合同 6 个月试用期、欠款 800 万）、fg6 质量与保修 8 道（缺陷责任期 24 个月、3 处不达标验收、6 构件回弹复检、800 万质量事故、5 处开裂、12 条图纸会审、30% 见证取样、5000 万结算 3% 保证金）、经济 jj5 会计与财务 8 道（1.2 亿收入、800/240/300 偿债指标、260 万薪酬、10% 预付款起扣点、20 万招待费调增、周转率 360 天、2000 万借款费用、3000 万经营现金流）；多选 4757→4781、唯一问法 1365→1389、各科合计 1378→1402、总数 11263→11287；新增断言 vs124 22 项，vs91/vs119/vs122/vs123 指纹同步 -->
+<!-- build: 水利一建·闯关课件 v124 / 2026-12-31 玩法：极速闯关新增「薄弱章冲刺」——按单选错题累计次数挑最近错得最多的 3 章（章码取 cateMap，与错题本同口径，次数取 S.wrong 的 n 累加）混抽 15 道，入口卡列出三章名与各自错次数；无错题时给引导卡不出按钮；局内题头标「薄弱章 i / n」；结算页说明本场范围并提供「再冲一次薄弱章」；场次仍记 spq、不改存档结构；新增 weakCats(n) 与 sqPool(weak) 分支，sqStart 允许 weak 模式；新增断言 vs125 19 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2463,6 +2463,22 @@ function vMSP(){
 var SQ={on:false,list:[],i:0,right:0,sel:-1,res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,mode:'',cleaned:0,log:[],bonus:0};
 function sqStop(){if(SQ.id){clearInterval(SQ.id);SQ.id=null;}}
 function sqReset(){sqStop();SQ.on=false;SQ.list=[];SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;SQ.saved=false;SQ.prevBest=0;SQ.mode='';SQ.cleaned=0;SQ.log=[];SQ.bonus=0;}
+/* v124：薄弱章冲刺——按单选错题累计次数挑最近错得最多的 3 章（章码取 cateMap，与错题本口径一致） */
+function weakCats(n){
+  var cm=null;try{cm=cateMap();}catch(e){cm=null;}
+  var cnt={};
+  for(var k in (S.wrong||{})){
+    if(String(k).charAt(0)==='m')continue;
+    var wi=parseInt(k,10);
+    if(!(wi>=0)||wi>=BANK.length)continue;
+    var wb=BANK[wi];if(!wb||!wb.q||!wb.o)continue;
+    var ck=cm?cm[wi]:(wb.k||'');if(!ck)continue;
+    cnt[ck]=(cnt[ck]||0)+(+(((S.wrong[k]||{}).n)||1));
+  }
+  var arr=[];for(var c in cnt)arr.push({k:c,n:cnt[c]});
+  arr.sort(function(a,b){return (b.n-a.n)||(a.k<b.k?-1:1);});
+  return arr.slice(0,n||3);
+}
 function sqPool(mode){
   var pool=[];
   if(mode==='wrong'){
@@ -2478,12 +2494,27 @@ function sqPool(mode){
     }
     return pool;
   }
+  if(mode==='weak'){
+    var cmw=null;try{cmw=cateMap();}catch(e){cmw=null;}
+    var wa=weakCats(3),wl={};
+    for(var w1=0;w1<wa.length;w1++)wl[wa[w1].k]=1;
+    for(var iw=0;iw<BANK.length;iw++){
+      var bw=BANK[iw];
+      if(!bw||!bw.q||!bw.o||!bw.o.length)continue;
+      if(Object.prototype.toString.call(bw.a)==='[object Array]')continue;
+      var kw=cmw?cmw[iw]:(bw.k||'');
+      if(!wl[kw])continue;
+      pool.push(iw);
+    }
+    if(pool.length)return pool;
+    /* 没有错题就退回本科全池，由页面文案说明 */
+  }
   var sub=curSub();
   for(var i=0;i<BANK.length;i++){var b=BANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;if(Object.prototype.toString.call(b.a)==='[object Array]')continue;pool.push(i);}
   return pool;
 }
 function sqStart(mode){
-  if(mode!=='wrong')mode='';
+  if(mode!=='wrong'&&mode!=='weak')mode='';
   var pool=sqPool(mode);if(!pool.length){sqReset();return;}
   var list=pickN(shuffleArr(pool.slice()),15);if(!list.length){sqReset();return;}
   sqStop();
@@ -2564,6 +2595,17 @@ function vSQ(){
     var _hs2=S.spq||{};
     if(+_hs2.plays)h+='<div class="tiny muted" style="margin-top:10px;text-align:center">历史最好 '+Math.round(+(_hs2.best||0))+' 分 · 最好正确率 '+(_hs2.bestAcc||0)+'% · 最高连击 '+(+(_hs2.bestStreak||0))+' · 已闯 '+(+_hs2.plays)+' 次</div>';
     h+='<button class="btn" style="width:100%;margin-top:12px" data-sqa="">开始闯关（'+esc(subName(curSub()))+' 混抽）</button>';
+    /* v124：薄弱章冲刺入口——错题本累计错得最多的 3 章混抽 15 道 */
+    var _wc=weakCats(3),_wpn=sqPool('weak').length,_wnote='';
+    if(_wc.length){
+      var _wls=[];
+      for(var _wi2=0;_wi2<_wc.length;_wi2++)_wls.push('<b>'+esc(cateName(_wc[_wi2].k))+'</b>（错 '+_wc[_wi2].n+' 次）');
+      if(_wls.length<3)_wnote='　错题还没覆盖满 3 章，先按已有几章抽。';
+      h+='<div class="card" style="margin-top:12px;padding:14px;line-height:1.9"><div class="sm"><b>薄弱章冲刺</b>：只从你单选错得最多的 '+_wc.length+' 章混抽 15 道——'+_wls.join('、')+'。'+_wnote+' 比全科混抽更集中地打你正在丢分的地方。</div></div>';
+      h+='<button class="btn line" style="width:100%;margin-top:9px" data-sqa="weak">薄弱章冲刺（'+_wpn+' 道里抽 15 道）</button>';
+    }else{
+      h+='<div class="card" style="margin-top:12px;padding:14px;line-height:1.9"><div class="sm muted"><b>薄弱章冲刺</b>：还看不出你哪几章弱——先在练手池里刷几道，答错的会自动进错题本，累计够几次后这里就会出现「错得最多的 3 章」。</div></div>';
+    }
     return h;
   }
   if(sqOver()){
@@ -2573,6 +2615,8 @@ function vSQ(){
     h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+SQ.score+'</div><div class="sm muted">答题 '+SQ.used+' 道 · 答对 '+SQ.right+' 道 · 正确率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+SQ.best+(SQ.bonus?('　·　连对回时又续了 <b>'+SQ.bonus+' 秒</b>'):'')+'</div>'+(SQ.mode==='wrong'?'<div class="sm" style="margin-top:6px;color:#0f766e">其中 <b>'+SQ.cleaned+'</b> 道已记一次复习通过（到期日后移）</div>':'')+'<div class="tiny muted" style="margin-top:10px">历史最好 '+Math.round(+(_bk.best||0))+' 分'+(SQ.score>SQ.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lv=SQ.score>=12?['很稳','平均 4 秒一题还能全对，考场上这个速度足够留出检查时间。']:SQ.score>=8?['及格','速度已经上手，把错的那几题的问法回「按章练」再过一遍就能上 12 分。']:['偏慢','先别求快：回「按章练」把本科问法过一遍，速度是熟练的自然结果。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lv[0]+'</b>　'+_lv[1]+'</div></div>';
+    if(SQ.mode==='weak'){var _wl2=weakCats(3),_nm2=[];for(var _wk=0;_wk<_wl2.length;_wk++)_nm2.push(esc(cateName(_wl2[_wk].k)));
+      h+='<div class="card" style="margin-top:10px;padding:12px 14px"><div class="sm">本场是<b>薄弱章冲刺</b>（'+_nm2.join('、')+'）混抽。这 '+_nm2.length+' 章仍是当前丢分最集中的地方，建议把错的题回「按章练」逐问法过一遍。</div></div>';}
     if(SQ.mode==='wrong'){var _left=sqPool('wrong').length;
       h+='<div class="card" style="margin-top:10px;padding:12px 14px"><div class="sm">错题本里还剩 <b>'+_left+'</b> 道单选待清'+(SQ.cleaned?('，本场已清掉 <b>'+SQ.cleaned+'</b> 道'):'')+'。'+(_left>0?'点「再来一次」接着清。':'已清空，可以回练手池巩固。')+'</div></div>';}
     if(SQ.log.length){
@@ -2587,12 +2631,13 @@ function vSQ(){
       if(SQ.log.length>20)h+='<div class="tiny muted" style="padding-top:8px">后面还有 '+(SQ.log.length-20)+' 道未列出。</div>';
       h+='</details>';
     }
-    h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-sqa="'+(SQ.mode||'')+'">再来一次</button>';
+    h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-sqa="'+(SQ.mode||'')+'">'+(SQ.mode==='weak'?'再冲一次薄弱章':'再来一次')+'</button>';
     h+='<button class="btn line" style="width:100%" data-go="'+(SQ.mode==='wrong'?'#/wrong':'#/quiz')+'">'+(SQ.mode==='wrong'?'回错题本':'回练手池')+'</button>';
     return h;
   }
   var q=sqGet();if(!q){SQ.on=false;return vSQ();}
-  h+='<div class="hd"><h1 style="font-size:16px">'+(SQ.mode==='wrong'?'清错题 ':'极速 ')+(SQ.i+1)+' / '+SQ.list.length+'</h1><span class="v" id="sq-tmr" style="font-weight:800;color:'+(SQ.left<=10?'#dc2626':'#0e7490')+'">'+SQ.left+'s</span></div>';
+  /* v124：薄弱章冲刺局内题头标注，避免玩家以为是全科混抽 */
+  h+='<div class="hd"><h1 style="font-size:16px">'+(SQ.mode==='wrong'?'清错题 ':(SQ.mode==='weak'?'薄弱章 ':'极速 '))+(SQ.i+1)+' / '+SQ.list.length+'</h1><span class="v" id="sq-tmr" style="font-weight:800;color:'+(SQ.left<=10?'#dc2626':'#0e7490')+'">'+SQ.left+'s</span></div>';
   h+='<div class="bar" style="margin-bottom:14px"><i style="width:'+Math.round(SQ.i/SQ.list.length*100)+'%"></i></div>';
   h+='<div class="card"><div style="font-size:15.5px;font-weight:700;line-height:1.6;margin-bottom:14px">'+esc(q.q)+'</div>';
   for(var o=0;o<q.o.length;o++){
