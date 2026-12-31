@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v119 / 2026-12-31 多选限时闯关加「连对回时」：连对第 2 道起每全对一题 +2 秒，单场累计封顶 +15 秒、剩余时间封顶 75 秒，打错即断；结算页显示本场靠回时续了几秒，规则卡写明机制。MSP 新增场内态 bonus/flash，重置与开场归零、不进存档；新增断言 vs120 21 项 -->
+<!-- build: 水利一建·闯关课件 v120 / 2026-12-31 体检轮：全库数据校验（选项去重/答案越界/解析缺失/章码科目 0 异常）+ 28 视图点击巡检 0 异常；修 2 处体验缺口——案例批改空提交无任何提示（现给出提示条且不写存档）、周账本深链带非法周次静默回落（现明确提示已回到本周）；新增错题本「最该先清的三章」（按累计错误次数而非考点数排序，带每章错误次数与一键清章）；新增断言 vs121 16 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1839,9 +1839,11 @@ function vWrong(){
     if(due<G.due)G.due=due;
     if(lv>G.lv)G.lv=lv;
   }
+  var catErr={};
   for(var y0=0;y0<all.length;y0++){
     var G0=all[y0];
     catCnt[G0.c]=(catCnt[G0.c]||0)+1;
+    catErr[G0.c]=(catErr[G0.c]||0)+G0.n;
     if(G0.due<=t)dueN++;
   }
   all.sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:0;});
@@ -1864,6 +1866,18 @@ function vWrong(){
   var WCF=window._wcf||'';
    h+=ztwCard();
   h+=mwCard();
+  /* v120：按「累计错误次数」排出的薄弱章 TOP3——考点数多不代表错得多，错误次数才是先清谁的依据 */
+  var _tops=Object.keys(catErr);_tops.sort(function(a,b){return (catErr[b]-(catErr[a]))||(catCnt[b]-(catCnt[a]));});
+  _tops=_tops.slice(0,3);
+  if(_tops.length){
+    var _te=0;for(var _ti=0;_ti<_tops.length;_ti++)_te+=catErr[_tops[_ti]];
+    h+='<div class="card" style="margin-top:12px;padding:13px 14px;background:#fbfaf5;border:1px solid #efe6cf"><div style="display:flex;justify-content:space-between;align-items:baseline"><b class="sm">最该先清的三章</b><span class="tiny muted">累计错 '+_te+' 次</span></div>';
+    for(var _tj=0;_tj<_tops.length;_tj++){
+      var _tc=_tops[_tj];
+      h+='<div style="display:flex;align-items:center;gap:8px;margin-top:9px"><span style="font-weight:800;color:#b45309;font-size:12px;flex:0 0 auto">'+( _tj+1 )+'</span><span class="sm" style="flex:1">'+esc(cateName(_tc))+'</span><span class="tiny muted" style="flex:0 0 auto">'+catCnt[_tc]+' 考点 · 错 '+catErr[_tc]+' 次</span><button class="chip" style="margin:0;flex:0 0 auto" data-wq="'+_tc+'">清这章</button></div>';
+    }
+    h+='<div class="tiny muted" style="margin-top:9px;line-height:1.75">排序看的是「累计错了几次」，不是考点多少——错得多的章先清，性价比最高。</div></div>';
+  }
   h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px"><b class="sm">按章节</b>'+(WCF?'<button class="chip" style="margin:0" data-wcat="">看全部</button>':'')+'</div><div class="chips">';
   var ks=Object.keys(catCnt);ks.sort(function(a,b){return catCnt[b]-catCnt[a];});
   for(var x=0;x<ks.length;x++){h+='<span class="chip'+(WCF===ks[x]?' on':'')+'" data-wcat="'+ks[x]+'">'+esc(cateName(ks[x]))+' '+catCnt[ks[x]]+'</span>';}
@@ -3471,7 +3485,7 @@ document.addEventListener('click',function(e){
   if(sub){
     var el=document.getElementById('cwText');
     var tx=el?el.value:'';
-    if(!tx.trim()){if(el&&el.focus)el.focus();return;}
+    if(!tx.trim()){if(el&&el.focus)el.focus();showErrBar('先写点东西再提交——空着提交不会给分，也看不出你卡在哪一步。哪怕只写「定性—依据—处理」三条骨架也行。');return;}
     CW.res=gradeCase(CW.id,tx);
     var usedS=CWR.t0?Math.max(5,Math.round((Date.now()-CWR.t0)/1000)):0;
     stopCWT();
@@ -3983,6 +3997,10 @@ function vWeek(wnum){
   var accw=cur.ans?Math.round(cur.right/cur.ans*100):0;
   var h='<span class="back" data-go="#/home">‹ 返回首页</span>';
   h+='<div class="hd"><h1>'+(isCur?(planOver()?'考前周账本':'本周账本'):'第 '+wn+' 周账本')+'</h1><span class="v">'+esc(ws.slice(5))+' 起</span></div>';
+  /* v120：旧链接/手改地址带了不存在的周次时，别再静默回落到本周，明确告诉用户 */
+  if(wnum!==undefined&&wnum!==''&&!(isFinite(+wnum)&&+wnum>=1&&+wnum<=PLAN.length)){
+    h+='<div class="card" style="padding:10px 13px;background:#fdf6ec;border:1px solid #f2e0c4"><div class="tiny" style="color:#8a5a12;line-height:1.75">地址里的周次「'+esc(String(wnum))+'」不在 1–'+PLAN.length+' 周范围内，已回到'+(isCur?'本周':'第 '+wn+' 周')+'。</div></div>';
+  }
   h+='<div style="display:flex;align-items:center;gap:8px;margin:-4px 0 10px">';
   if(wn>1)h+='<button class="chip" data-wkgo="'+(wn-1)+'">‹ 上一周</button>';
   h+='<span class="tiny muted" style="flex:1">第 '+wn+' / '+PLAN.length+' 周 · 点击下方格可跳周</span>';
