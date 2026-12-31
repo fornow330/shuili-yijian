@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v124 / 2026-12-31 玩法：极速闯关新增「薄弱章冲刺」——按单选错题累计次数挑最近错得最多的 3 章（章码取 cateMap，与错题本同口径，次数取 S.wrong 的 n 累加）混抽 15 道，入口卡列出三章名与各自错次数；无错题时给引导卡不出按钮；局内题头标「薄弱章 i / n」；结算页说明本场范围并提供「再冲一次薄弱章」；场次仍记 spq、不改存档结构；新增 weakCats(n) 与 sqPool(weak) 分支，sqStart 允许 weak 模式；新增断言 vs125 19 项 -->
+<!-- build: 水利一建·闯关课件 v125 / 2026-12-31 玩法：多选限时闯关也加「薄弱章冲刺」——weakCatsM(n) 按多选错题累计次数（key 为 m+MBANK 索引）挑错得最多的 3 章混抽 10 道，跨科目不限当前科目（错题分散在各科，按科过滤会空池）；首页列出三章名与错次数、无多选错题时只给引导不出按钮；局内题头标「薄弱章」、结算标注本场范围并可「再冲一次薄弱章」；MSP 新增场内态 weak/weakNm（reset 归零、不落盘）；新增断言 vs126 16 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2281,11 +2281,41 @@ document.addEventListener('click',function(e){
 
 
 /* ===== v99 多选限时闯关：60 秒连做 10 道多选（混抽当前科目） ===== */
-var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,cate:'',log:[],bonus:0,flash:0};
+var MSP={on:false,list:[],i:0,right:0,sel:[],res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,cate:'',log:[],bonus:0,flash:0,weak:false,weakNm:''};
 function mspStop(){if(MSP.id){clearInterval(MSP.id);MSP.id=null;}}
-function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;MSP.saved=false;MSP.prevBest=0;MSP.cate='';MSP.log=[];MSP.bonus=0;MSP.flash=0;}
+function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;MSP.saved=false;MSP.prevBest=0;MSP.cate='';MSP.log=[];MSP.bonus=0;MSP.flash=0;MSP.weak=false;MSP.weakNm='';}
+/* v125：多选薄弱章冲刺——按多选错题累计次数挑错得最多的 3 章（S.wrong 里多选 key 形如 'm'+MBANK 索引） */
+function weakCatsM(n){
+  var cnt={};
+  for(var k in (S.wrong||{})){
+    if(String(k).charAt(0)!=='m')continue;
+    var wi=parseInt(String(k).slice(1),10);
+    if(!(wi>=0)||wi>=MBANK.length)continue;
+    var wb=MBANK[wi];if(!wb||!wb.q||!wb.o)continue;
+    var ck=wb.k||'';if(!ck)continue;
+    cnt[ck]=(cnt[ck]||0)+(+(((S.wrong[k]||{}).n)||1));
+  }
+  var arr=[];for(var c in cnt)arr.push({k:c,n:cnt[c]});
+  arr.sort(function(a,b){return (b.n-a.n)||(a.k<b.k?-1:1);});
+  return arr.slice(0,n||3);
+}
 function mspStart(cate){
   var sub=curSub(),pool=[];
+  /* v125：__weak = 薄弱章冲刺，池子由弱章统计决定，不设 cate（避免「按章限定」文案串味） */
+  if(String(cate||'')==='__weak'){
+    var wm=weakCatsM(3),wl={},nm=[];
+    for(var q0=0;q0<wm.length;q0++){wl[wm[q0].k]=1;nm.push(cateName(wm[q0].k));}
+    for(var i0=0;i0<MBANK.length;i0++){
+      var b0=MBANK[i0];
+      if(!b0||!b0.q||!b0.o||!b0.o.length)continue;
+      /* 弱章可能分散在不同科目，这里不按当前科目过滤，否则跨科错题会被整片滤掉 */
+      if(!wl[b0.k||''])continue;
+      pool.push(i0);
+    }
+    MSP.cate='';MSP.weak=!!wm.length;MSP.weakNm=nm.join('、');
+    mspBegin(pool);return;
+  }
+  MSP.weak=false;MSP.weakNm='';
   MSP.cate=String(cate||'');
   if(MSP.cate){for(var c0=0;c0<MBANK.length;c0++){var b0=MBANK[c0];if(b0&&(b0.k||'')===MSP.cate&&(b0.s||'sl')!==sub){sub=b0.s||'sl';S.curSub=sub;break;}}}
   for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;if(MSP.cate&&(b.k||'')!==MSP.cate)continue;pool.push(i);}
@@ -2396,6 +2426,16 @@ function vMSP(){
     var _hs=S.msp||{};
     if(+_hs.plays)h+='<div class="tiny muted" style="margin-top:10px;text-align:center">历史最好 '+(+(_hs.best||0)).toFixed(1)+' 分 · 最好全对率 '+(_hs.bestAcc||0)+'% · 最高连击 '+(+(_hs.bestStreak||0))+' · 已闯 '+(+_hs.plays)+' 次</div>';
     h+='<button class="btn" style="width:100%;margin-top:12px" data-mspa="1">开始闯关（'+esc(subName(curSub()))+' 混抽）</button>';
+    /* v125：多选薄弱章冲刺入口——按多选错题累计次数挑错得最多的 3 章混抽 10 道 */
+    var _wm=weakCatsM(3),_wmpool=0,_wmls=[];
+    if(_wm.length){
+      var _wmk={};for(var _wq=0;_wq<_wm.length;_wq++){_wmk[_wm[_wq].k]=1;_wmls.push('<b>'+esc(cateName(_wm[_wq].k))+'</b>（错 '+_wm[_wq].n+' 次）');}
+      for(var _wz=0;_wz<MBANK.length;_wz++){var _wb2=MBANK[_wz];if(!_wb2||!_wb2.q)continue;if(_wmk[_wb2.k||''])_wmpool++;}
+      h+='<div class="card" style="margin-top:12px;padding:14px;line-height:1.9"><div class="sm"><b>薄弱章冲刺</b>：只从你多选错得最多的 '+_wm.length+' 章混抽 10 道——'+_wmls.join('、')+'。多选比单选更容易卡在选项辨析上，集中打这三章收益最明显（错题可能跨科目，本模式不限当前科目）。</div></div>';
+      if(_wmpool>0)h+='<button class="btn line" style="width:100%;margin-top:9px" data-mspc="__weak">薄弱章冲刺（'+_wmpool+' 道里抽 10 道）</button>';
+    }else{
+      h+='<div class="card" style="margin-top:12px;padding:14px;line-height:1.9"><div class="sm muted"><b>薄弱章冲刺</b>：多选错题本还是空的——先在「多选专项 · 按章练」做几场，错题会自动按章累计，错够几次后这里会出现「错得最多的 3 章」。</div></div>';
+    }
     var _cl=[],_cm={};
     for(var _ci=0;_ci<MBANK.length;_ci++){var _cb=MBANK[_ci];if(!_cb||!_cb.q||(_cb.s||'sl')!==curSub())continue;var _ck=_cb.k||'gl';if(!_cm[_ck]){_cm[_ck]=1;_cl.push(_ck);}else _cm[_ck]++;}
     _cl.sort(function(a,b){return _cm[b]-_cm[a];});
@@ -2410,6 +2450,7 @@ function vMSP(){
     var acc=MSP.used?Math.round(MSP.right/MSP.used*100):0;
     h+='<div class="hd"><h1>闯关结束</h1><span class="v">'+(MSP.left<=0?'时间到':'已做完')+'</span></div>';
     if(MSP.cate)h+='<div class="tiny muted" style="margin:-6px 0 10px">本场范围：'+esc(cateName(MSP.cate))+'（按章限定）</div>';
+    else if(MSP.weak&&MSP.weakNm)h+='<div class="tiny muted" style="margin:-6px 0 10px">本场范围：薄弱章冲刺（'+esc(MSP.weakNm)+'）</div>';
     var _wn=0;for(var _wi=0;_wi<(MSP.log||[]).length;_wi++)if(!MSP.log[_wi].full)_wn++;
     h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+MSP.score.toFixed(1)+'</div><div class="sm muted">答题 '+MSP.used+' 道 · 全对 '+MSP.right+' 道 · 全对率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+MSP.best+(MSP.bonus?('　·　连对回时又续了 <b>'+MSP.bonus+' 秒</b>'):'')+'</div><div class="tiny muted" style="margin-top:10px">历史最好 '+(+(((S.msp||{}).best)||0)).toFixed(1)+' 分'+(MSP.score>MSP.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lvl=MSP.score>=8?['很稳','这个速度上考场够了，继续保持读题的准度。']:MSP.score>=5?['及格','节奏没问题，再压一压每题读题时间就能上 8 分。']:['偏慢','先回「按章练」把这几章的问法过一遍，再来刷速度。'];
@@ -2432,12 +2473,12 @@ function vMSP(){
       h+='</div></details>';
     }
     if(_wn>0)h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspw="1">错题再闯一次（'+_wn+' 道）</button>';
-    h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspa="1">再来一次</button>';
+    h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspa="'+(MSP.weak?'__weak':'1')+'">'+(MSP.weak?'再冲一次薄弱章':'再来一次')+'</button>';
     h+='<button class="btn line" style="width:100%" data-go="#/mq">回多选专项</button>';
     return h;
   }
   var q=mspGet();if(!q){MSP.on=false;return vMSP();}
-  h+='<div class="hd"><h1 style="font-size:16px">闯关 '+(MSP.i+1)+' / '+MSP.list.length+' · '+esc(MSP.cate?cateName(MSP.cate):'混抽')+'</h1><span class="v" id="msp-tmr" style="font-weight:800;color:'+(MSP.left<=10?'#dc2626':'#0e7490')+'">'+MSP.left+'s</span></div>';
+  h+='<div class="hd"><h1 style="font-size:16px">闯关 '+(MSP.i+1)+' / '+MSP.list.length+' · '+esc(MSP.cate?cateName(MSP.cate):(MSP.weak?'薄弱章':'混抽'))+'</h1><span class="v" id="msp-tmr" style="font-weight:800;color:'+(MSP.left<=10?'#dc2626':'#0e7490')+'">'+MSP.left+'s</span></div>';
   h+='<div class="bar" style="margin-bottom:14px"><i style="width:'+Math.round(MSP.i/MSP.list.length*100)+'%"></i></div>';
   h+='<div class="card"><div style="font-size:15.5px;font-weight:700;line-height:1.6;margin-bottom:14px">'+esc(q.q)+'</div>';
   for(var o=0;o<q.o.length;o++){
