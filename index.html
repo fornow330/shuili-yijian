@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v113 / 2026-12-30 补多选按「道数÷问法数」比值次高的两章：建设工程估价 jj7（249 道 45 问法，5.53）45→53、资金时间价值与经济评价 jj1（234 道 45 问法，5.20）45→53，各 8 道「某……工程」带数字实算题（材料预算价格 67.6/103.4/3551、台班产量 102 m³、建设期利息 30/91.8/121.8、预付款起扣点 3333.33、清单编码 12 位、等额现值 1241.96、资金回收 129.5、季度计息实际利率 12.55%、静态回收期 4 年、NPV 197.81、偿债备付率 1.25、ROI 9%、盈亏平衡 53333 件与利用率 66.7%）；多选 4669→4685 条、唯一问法 1277→1293、各科合计 1290→1306；追加在 MBANK 末尾，vs87/vs91/vs93/vs99/vs112 基线同步平移（vs112 总量改下界），新增断言 vs114 27 项 -->
+<!-- build: 水利一建·闯关课件 v114 / 2026-12-31 多选限时结算加「错题再闯一次」+ 抽出 mspBegin -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2229,6 +2229,8 @@ document.addEventListener('click',function(e){
   if(fcr){FC.i=0;FC.flip=false;render();return;}
   var ztp=t.closest('[data-ztp]');
   if(ztp){startZTPaper(MQ.src==='ztd'?MQ.ztY:ZS.y,MQ.src==='ztd'?MQ.ztS:ZS.s);return;}
+  var mspw=t.closest('[data-mspw]');
+  if(mspw){mspRetryWrong();return;}
   var mspa=t.closest('[data-mspa]');
   if(mspa){mspStart(MSP.cate||'');return;}
   var mspc=t.closest('[data-mspc]');
@@ -2267,7 +2269,11 @@ function mspStart(cate){
   MSP.cate=String(cate||'');
   if(MSP.cate){for(var c0=0;c0<MBANK.length;c0++){var b0=MBANK[c0];if(b0&&(b0.k||'')===MSP.cate&&(b0.s||'sl')!==sub){sub=b0.s||'sl';S.curSub=sub;break;}}}
   for(var i=0;i<MBANK.length;i++){var b=MBANK[i];if(!b||!b.q||!b.o||!b.o.length)continue;if((b.s||'sl')!==sub)continue;if(MSP.cate&&(b.k||'')!==MSP.cate)continue;pool.push(i);}
-  if(!pool.length){mspReset();return;}
+  mspBegin(pool);
+}
+/* v114：开场逻辑抽出来，供「按科目/按章」与「本场错题重闯」共用，避免两处定时器写法漂移 */
+function mspBegin(pool){
+  if(!pool||!pool.length){mspReset();return;}
   mspStop();
   MSP.on=true;MSP.list=mPickN(pool,10);MSP.i=0;MSP.right=0;MSP.sel=[];MSP.res=null;MSP.left=60;MSP.score=0;MSP.streak=0;MSP.best=0;MSP.used=0;
   MSP.log=[];
@@ -2279,6 +2285,13 @@ function mspStart(cate){
     var d=document.getElementById('msp-tmr');if(d)d.textContent=MSP.left+'s';
   },1000);
   render();
+}
+/* 本场错题重闯：拿本场 log 里非全对的题重建一场，范围（cate）沿用上一场 */
+function mspRetryWrong(){
+  var ids=[];
+  for(var i=0;i<(MSP.log||[]).length;i++){if(!MSP.log[i].full&&typeof MSP.log[i].id==='number')ids.push(MSP.log[i].id);}
+  if(!ids.length)return;
+  mspBegin(ids);
 }
 function mspFinish(){
   if(MSP.saved)return;
@@ -2361,6 +2374,7 @@ function vMSP(){
     var acc=MSP.used?Math.round(MSP.right/MSP.used*100):0;
     h+='<div class="hd"><h1>闯关结束</h1><span class="v">'+(MSP.left<=0?'时间到':'已做完')+'</span></div>';
     if(MSP.cate)h+='<div class="tiny muted" style="margin:-6px 0 10px">本场范围：'+esc(cateName(MSP.cate))+'（按章限定）</div>';
+    var _wn=0;for(var _wi=0;_wi<(MSP.log||[]).length;_wi++)if(!MSP.log[_wi].full)_wn++;
     h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+MSP.score.toFixed(1)+'</div><div class="sm muted">答题 '+MSP.used+' 道 · 全对 '+MSP.right+' 道 · 全对率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+MSP.best+'</div><div class="tiny muted" style="margin-top:10px">历史最好 '+(+(((S.msp||{}).best)||0)).toFixed(1)+' 分'+(MSP.score>MSP.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lvl=MSP.score>=8?['很稳','这个速度上考场够了，继续保持读题的准度。']:MSP.score>=5?['及格','节奏没问题，再压一压每题读题时间就能上 8 分。']:['偏慢','先回「按章练」把这几章的问法过一遍，再来刷速度。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lvl[0]+'</b>　'+_lvl[1]+'</div></div>';
@@ -2381,6 +2395,7 @@ function vMSP(){
       }
       h+='</div></details>';
     }
+    if(_wn>0)h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspw="1">错题再闯一次（'+_wn+' 道）</button>';
     h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-mspa="1">再来一次</button>';
     h+='<button class="btn line" style="width:100%" data-go="#/mq">回多选专项</button>';
     return h;
