@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v116 / 2026-12-31 单选极速与错题极速清补「本场回顾」（内存 log，最多 30 条、只列前 20）、清题结算加「还剩 N 道待清/本场已清 M 道」，题干去尾部括注兼容结尾句号；不写盘、不入错题本、不计总正确率（守住 v102 口径）；新增断言 vs117 16 项 -->
+<!-- build: 水利一建·闯关课件 v117 / 2026-12-31 总榜加时间维度：三种限时模式各记「最近一次成绩+日期+正确率」与「本周场次（按本周一归组）」，DEF/ensureS/mergeState 同步补字段与合并规则（最近取新、同日取大、本周取大），结算时 _modeTouch 统一写入；总榜加「最近一次 X 分（M-D）· 本周 N 场」；新增断言 vs118 18 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -210,7 +210,7 @@ h1,h2,h3,h4{margin:0}
 var LS='slyj_v01';
 /* v77：无痕模式／隐私设置会把 localStorage 直接封死，写入全部丢——先探一次，能救就当场告诉用户 */
 var STORE_OK=(function(){try{var k='__slyj_probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
-var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0},spq:{plays:0,best:0,bestStreak:0,bestAcc:0},spqw:{plays:0,best:0,bestStreak:0,bestAcc:0},stats:{ans:0,right:0,best:0,days:[]}};
+var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spq:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spqw:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},stats:{ans:0,right:0,best:0,days:[]}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
 function ensureS(){
@@ -234,13 +234,19 @@ function ensureS(){
     if(typeof rr.lv!=='number'||!isFinite(rr.lv))rr.lv=0;
     if(typeof rr.due!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(rr.due))rr.due='';
   }
+  /* v117：三种限时模式的成绩对象统一归一化（新增「最近一次」「本周」两个时间维度字段） */
+  function _normMode(o){
+    ['plays','best','bestStreak','bestAcc','lastScore','lastAcc','weekPlays'].forEach(function(k){if(typeof o[k]!=='number'||!isFinite(o[k]))o[k]=0;});
+    if(typeof o.lastDate!=='string'||!okDateStr(o.lastDate))o.lastDate='';
+    if(typeof o.weekRef!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(o.weekRef))o.weekRef='';
+  }
   if(!S.msp||typeof S.msp!=='object'||Object.prototype.toString.call(S.msp)==='[object Array]')S.msp={plays:0,best:0,bestStreak:0,bestAcc:0};
   if(!S.spq||typeof S.spq!=='object'||Object.prototype.toString.call(S.spq)==='[object Array]')S.spq={plays:0,best:0,bestStreak:0,bestAcc:0};
-  ['plays','best','bestStreak','bestAcc'].forEach(function(k){if(typeof S.spq[k]!=='number'||!isFinite(S.spq[k]))S.spq[k]=0;});
+  _normMode(S.spq);
   /* v103：错题极速清的成绩单独记，旧存档没有这个字段 */
   if(!S.spqw||typeof S.spqw!=='object'||Object.prototype.toString.call(S.spqw)==='[object Array]')S.spqw={plays:0,best:0,bestStreak:0,bestAcc:0};
-  ['plays','best','bestStreak','bestAcc'].forEach(function(k){if(typeof S.spqw[k]!=='number'||!isFinite(S.spqw[k]))S.spqw[k]=0;});
-  ['plays','best','bestStreak','bestAcc'].forEach(function(k){if(typeof S.msp[k]!=='number'||!isFinite(S.msp[k]))S.msp[k]=0;});
+  _normMode(S.spqw);
+  _normMode(S.msp);
   if(!S.stats||typeof S.stats!=='object'||Object.prototype.toString.call(S.stats)==='[object Array]')S.stats={};
   ['ans','right','best'].forEach(function(k){if(typeof S.stats[k]!=='number'||!isFinite(S.stats[k]))S.stats[k]=0;});
   if(Object.prototype.toString.call(S.stats.days)!=='[object Array]')S.stats.days=[];
@@ -2293,6 +2299,19 @@ function mspRetryWrong(){
   if(!ids.length)return;
   mspBegin(ids);
 }
+/* v117：结算时记「最近一次成绩」与「本周场次」，供总榜的时间维度展示 */
+function _modeTouch(m,score,acc){
+  try{
+    if(!m||typeof m!=='object')return;
+    m.lastScore=+score||0;m.lastAcc=+acc||0;
+    m.lastDate=todayStr();
+    var _md=new Date(todayStr()+'T00:00:00'),_dw=(_md.getDay()+6)%7;
+    _md.setDate(_md.getDate()-_dw);
+    var yw=_md.getFullYear()+'-'+('0'+(_md.getMonth()+1)).slice(-2)+'-'+('0'+_md.getDate()).slice(-2);
+    if(m.weekRef!==yw){m.weekRef=yw;m.weekPlays=1;}
+    else m.weekPlays=(+m.weekPlays||0)+1;
+  }catch(e){}
+}
 function mspFinish(){
   if(MSP.saved)return;
   MSP.saved=true;
@@ -2303,6 +2322,7 @@ function mspFinish(){
     if((+MSP.score||0)>(+m.best||0)){m.best=+MSP.score;if((+MSP.best||0)>(+m.bestStreak||0))m.bestStreak=+MSP.best;}
     var acc2=MSP.used?Math.round(MSP.right/MSP.used*100):0;
     if(acc2>(+m.bestAcc||0))m.bestAcc=acc2;
+    _modeTouch(m,+MSP.score||0,acc2);
     save();
   }catch(e){}
 }
@@ -2476,6 +2496,7 @@ function sqFinish(){
     if((+SQ.score||0)>(+m.best||0)){m.best=+SQ.score;if((+SQ.best||0)>(+m.bestStreak||0))m.bestStreak=+SQ.best;}
     var acc2=SQ.used?Math.round(SQ.right/SQ.used*100):0;
     if(acc2>(+m.bestAcc||0))m.bestAcc=acc2;
+    _modeTouch(m,+SQ.score||0,acc2);
     save();
   }catch(e){}
 }
@@ -2596,6 +2617,9 @@ function vRank(){
     }else{
       h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+best+'</div><div class="t">最好成绩</div></div><div class="stat"><div class="n">'+plays+'</div><div class="t">已玩场次</div></div></div>';
       h+='<div class="tiny muted" style="margin-top:9px">最高连击 '+Math.round(+d.bestStreak||0)+'　最好正确率 '+Math.round(+d.bestAcc||0)+'%</div>';
+      var _ld=(typeof d.lastDate==='string'&&d.lastDate)?d.lastDate.slice(5):'';
+      var _wp=Math.round(+d.weekPlays||0);
+      if(_ld||_wp)h+='<div class="tiny muted" style="margin-top:4px">'+( _ld?('最近一次 '+Math.round(+d.lastScore||0)+' 分（'+_ld+'）'):'')+(_wp?('　本周 '+_wp+' 场'):'')+'</div>';
       h+='<button class="btn line" style="width:100%;margin-top:10px" data-go="'+r[1]+'">再来一局</button>';
     }
     h+='</div>';
@@ -4286,6 +4310,15 @@ function impSummary(o){
 }
 function mergeState(inc){
   S.stats=S.stats||{ans:0,right:0,best:0,days:[]};
+  /* v117：多标签合并时，「最近一次」取日期更新的那条，「本周」取周键更新的那条，同周取大 */
+  function _mmMode(cur,ic){
+    if(!ic)return;
+    var li=ic.lastDate||'',lc=cur.lastDate||'';
+    if(li&&(!lc||li>lc)){cur.lastDate=li;cur.lastScore=+ic.lastScore||0;cur.lastAcc=+ic.lastAcc||0;}
+    var ri=ic.weekRef||'',rc=cur.weekRef||'';
+    if(ri&&(!rc||ri>rc)){cur.weekRef=ri;cur.weekPlays=+ic.weekPlays||0;}
+    else if(ri&&ri===rc)cur.weekPlays=Math.max(+cur.weekPlays||0,+ic.weekPlays||0);
+  }
   if(inc.fav){S.fav=S.fav||{};for(var fk in inc.fav){if(inc.fav[fk])S.fav[fk]=1;}}
   if(inc.why){S.why=S.why||{};for(var wq in inc.why){if(!S.why[wq])S.why[wq]=inc.why[wq];}}
   if(inc.lg){S.lg=S.lg||{};for(var ld in inc.lg){var a2=inc.lg[ld]||{},b2=S.lg[ld]||null;
@@ -4299,6 +4332,7 @@ function mergeState(inc){
     if((+_iq.best||0)>(S.spq.best||0))S.spq.best=+_iq.best;
     if((+_iq.bestStreak||0)>(S.spq.bestStreak||0))S.spq.bestStreak=+_iq.bestStreak;
     if((+_iq.bestAcc||0)>(S.spq.bestAcc||0))S.spq.bestAcc=+_iq.bestAcc;
+    _mmMode(S.spq,_iq);
   }
   if(inc.spqw){
     S.spqw=S.spqw||{plays:0,best:0,bestStreak:0,bestAcc:0};
@@ -4307,6 +4341,7 @@ function mergeState(inc){
     if((+_iw.best||0)>(S.spqw.best||0))S.spqw.best=+_iw.best;
     if((+_iw.bestStreak||0)>(S.spqw.bestStreak||0))S.spqw.bestStreak=+_iw.bestStreak;
     if((+_iw.bestAcc||0)>(S.spqw.bestAcc||0))S.spqw.bestAcc=+_iw.bestAcc;
+    _mmMode(S.spqw,_iw);
   }
   if(inc.msp){
     S.msp=S.msp||{plays:0,best:0,bestStreak:0,bestAcc:0};
@@ -4315,6 +4350,7 @@ function mergeState(inc){
     if((+_im.best||0)>(S.msp.best||0))S.msp.best=+_im.best;
     if((+_im.bestStreak||0)>(S.msp.bestStreak||0))S.msp.bestStreak=+_im.bestStreak;
     if((+_im.bestAcc||0)>(S.msp.bestAcc||0))S.msp.bestAcc=+_im.bestAcc;
+    _mmMode(S.msp,_im);
   }
   var a=inc.stats||{};
   S.stats.ans=Math.max(S.stats.ans||0,a.ans||0);
