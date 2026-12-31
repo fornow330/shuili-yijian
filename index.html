@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v115 / 2026-12-31 补多选按「道数÷问法数」比值最高的三章：施工组织设计 gl2（129 道 25 问法，5.16）25→33、设备更新与租赁 jj3（135 道 27 问法，5.00）27→35、许可与资质 fg2（164 道 34 问法，4.82）34→42，各 8 道带数字场景题（720 日历天/860 人/126 张图纸/1200 m 隧洞、设备经济寿命 60 万 8 年/磨损 0.6 大修 8 万 vs 重置 20 万/塔机租 14 月 3.2 万/净值 60 万与无形磨损 15%、许可证 3 月 1 日领 6 月 1 日未开工/中标 26 万 280 ㎡/库容 1.2 亿 m³/借用资质 860 万）；多选 4685→4709 条、唯一问法 1293→1317、各科合计 1306→1330；追加在 MBANK 末尾，vs87/vs91/vs93/vs99/vs114 基线同步更新（指纹改为 4709/672601/1888979020），新增断言 vs116 19 项 -->
+<!-- build: 水利一建·闯关课件 v116 / 2026-12-31 单选极速与错题极速清补「本场回顾」（内存 log，最多 30 条、只列前 20）、清题结算加「还剩 N 道待清/本场已清 M 道」，题干去尾部括注兼容结尾句号；不写盘、不入错题本、不计总正确率（守住 v102 口径）；新增断言 vs117 16 项 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -2424,9 +2424,9 @@ function vMSP(){
 
 
 /* ===== v101 单选极速闯关：60 秒 15 道单选，独立计分 + 成绩落盘 ===== */
-var SQ={on:false,list:[],i:0,right:0,sel:-1,res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,mode:'',cleaned:0};
+var SQ={on:false,list:[],i:0,right:0,sel:-1,res:null,left:60,id:null,score:0,streak:0,best:0,used:0,saved:false,prevBest:0,mode:'',cleaned:0,log:[]};
 function sqStop(){if(SQ.id){clearInterval(SQ.id);SQ.id=null;}}
-function sqReset(){sqStop();SQ.on=false;SQ.list=[];SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;SQ.saved=false;SQ.prevBest=0;SQ.mode='';SQ.cleaned=0;}
+function sqReset(){sqStop();SQ.on=false;SQ.list=[];SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;SQ.saved=false;SQ.prevBest=0;SQ.mode='';SQ.cleaned=0;SQ.log=[];}
 function sqPool(mode){
   var pool=[];
   if(mode==='wrong'){
@@ -2452,7 +2452,7 @@ function sqStart(mode){
   var list=pickN(shuffleArr(pool.slice()),15);if(!list.length){sqReset();return;}
   sqStop();
   SQ.on=true;SQ.list=list;SQ.i=0;SQ.right=0;SQ.sel=-1;SQ.res=null;SQ.left=60;SQ.score=0;SQ.streak=0;SQ.best=0;SQ.used=0;
-  SQ.mode=mode;SQ.cleaned=0;
+  SQ.mode=mode;SQ.cleaned=0;SQ.log=[];
   SQ.saved=false;SQ.prevBest=((mode==='wrong'?S.spqw:S.spq)&&+((mode==='wrong'?S.spqw:S.spq).best))||0;
   SQ.id=setInterval(function(){
     if(!SQ.on){sqStop();return;}
@@ -2487,6 +2487,8 @@ function sqPick(o){
   if(Object.prototype.toString.call(ans)==='[object Array]')ok=(ans.length===1&&ans[0]===o);else ok=(ans===o);
   SQ.sel=o;SQ.res={ok:ok,ans:ans};
   SQ.used++;
+  /* v116：本场回顾只存内存（不写盘、不进错题本、不计总正确率），与 v102「极速闯关不污染统计」的口径保持一致 */
+  try{if(SQ.log.length<30)SQ.log.push({id:g.qi,ok:ok,pick:o});}catch(e){}
   if(ok){SQ.right++;SQ.streak++;if(SQ.streak>SQ.best)SQ.best=SQ.streak;SQ.score+=1;}else SQ.streak=0;
   /* v103：错题清单选里，答对按遗忘曲线记一次复习通过（skipSave，结算时统一落盘） */
   if(SQ.mode==='wrong'&&ok){
@@ -2532,6 +2534,20 @@ function vSQ(){
     h+='<div class="card" style="text-align:center;padding:22px 16px"><div class="tiny muted">本次得分</div><div class="big-n" style="margin:6px 0">'+SQ.score+'</div><div class="sm muted">答题 '+SQ.used+' 道 · 答对 '+SQ.right+' 道 · 正确率 '+acc+'%</div><div class="sm muted" style="margin-top:4px">最高连击 '+SQ.best+'</div>'+(SQ.mode==='wrong'?'<div class="sm" style="margin-top:6px;color:#0f766e">其中 <b>'+SQ.cleaned+'</b> 道已记一次复习通过（到期日后移）</div>':'')+'<div class="tiny muted" style="margin-top:10px">历史最好 '+Math.round(+(_bk.best||0))+' 分'+(SQ.score>SQ.prevBest?'　<b style="color:#0b5566">新纪录</b>':'')+'</div></div>';
     var _lv=SQ.score>=12?['很稳','平均 4 秒一题还能全对，考场上这个速度足够留出检查时间。']:SQ.score>=8?['及格','速度已经上手，把错的那几题的问法回「按章练」再过一遍就能上 12 分。']:['偏慢','先别求快：回「按章练」把本科问法过一遍，速度是熟练的自然结果。'];
     h+='<div class="card" style="margin-top:10px;padding:14px;line-height:1.9"><div class="sm"><b>'+_lv[0]+'</b>　'+_lv[1]+'</div></div>';
+    if(SQ.mode==='wrong'){var _left=sqPool('wrong').length;
+      h+='<div class="card" style="margin-top:10px;padding:12px 14px"><div class="sm">错题本里还剩 <b>'+_left+'</b> 道单选待清'+(SQ.cleaned?('，本场已清掉 <b>'+SQ.cleaned+'</b> 道'):'')+'。'+(_left>0?'点「再来一次」接着清。':'已清空，可以回练手池巩固。')+'</div></div>';}
+    if(SQ.log.length){
+      var _swrong=0;for(var _qi=0;_qi<SQ.log.length;_qi++)if(!SQ.log[_qi].ok)_swrong++;
+      h+='<details class="card" style="margin-top:10px;padding:12px 14px;line-height:1.9"><summary style="cursor:pointer;font-weight:700;font-size:13px">本场回顾 · '+SQ.log.length+' 道，错 '+_swrong+' 道</summary>';
+      var _LT='ABCDEFG';
+      for(var _sj=0;_sj<SQ.log.length&&_sj<20;_sj++){
+        var _se=SQ.log[_sj],_sb=BANK[_se.id];if(!_sb)continue;
+        var _sa=_sb.a;if(Object.prototype.toString.call(_sa)==='[object Array]')_sa=_sa[0];
+        h+='<div style="border-top:1px dashed #e2e8ee;padding:8px 0"><div class="tiny" style="line-height:1.6">'+(_sj+1)+'. '+esc(String(_sb.q||'').replace(/（[\s\u3000]*）[。.]?\s*$/,'').slice(0,42))+'</div><div class="tiny muted" style="margin-top:3px">你选 <b>'+(_LT.charAt(_se.pick)||'—')+'</b>　正确 <b style="color:#0f766e">'+(_LT.charAt(_sa)||'—')+'</b>　'+(_se.ok?'<span style="color:#0f766e">✓</span>':'<span style="color:#b91c1c">✗</span>')+'</div></div>';
+      }
+      if(SQ.log.length>20)h+='<div class="tiny muted" style="padding-top:8px">后面还有 '+(SQ.log.length-20)+' 道未列出。</div>';
+      h+='</details>';
+    }
     h+='<button class="btn" style="width:100%;margin:12px 0 9px" data-sqa="'+(SQ.mode||'')+'">再来一次</button>';
     h+='<button class="btn line" style="width:100%" data-go="'+(SQ.mode==='wrong'?'#/wrong':'#/quiz')+'">'+(SQ.mode==='wrong'?'回错题本':'回练手池')+'</button>';
     return h;
