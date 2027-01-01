@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v131 / 2027-01-02 测评轮修四处 —— esc 补转义双引号与单引号（搜题框输入含 " 时关键词被截断，且能往 input 上注入属性）、键盘数字键与 Enter 从 2 个答题页补齐到全部 6 个（多选/多选限时/单选极速/错题极速清/今日挑战/历年真题，此前同一应用两种手感）、今日挑战开卷时钉住当天日期（跨零点答题成绩不再记到第二天）、今日题池按日期缓存 -->
+<!-- build: 水利一建·闯关课件 v131 / 2027-01-02 测评轮修四处 —— esc 补转义双引号与单引号（搜题框输入含 " 时关键词被截断，且能往 input 上注入属性）、键盘数字键与 Enter 从 2 个答题页补齐到全部 6 个（多选/多选限时/单选极速/错题极速清/今日挑战/历年真题，此前同一应用两种手感）、今日挑战开卷时钉住当天日期（跨零点答题成绩不再记到第二天）、今日题池按日期缓存；搜题把引号当分隔符（粘贴「围堰」"导流" 这类带引号的串能直接命中） -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -3154,7 +3154,9 @@ function sRun(q,more){
   var box=document.getElementById('sres');if(!box)return;
   q=(q||'').trim();window._sqv=q;
   if(q.length<1){box.innerHTML='<div class="card"><div class="tiny muted">输入关键词，如：围堰、导流、灌浆、单价、验收<br>多个词用空格分开，会同时满足（如：围堰 导流）。</div></div>';window._sN=0;return;}
-  var toks=q.toLowerCase().split(/\s+/).filter(Boolean),idx=seIdx(),qHit=[],oHit=[],total=0;
+  /* v131：用户习惯把词连着引号一起粘过来（「围堰」"导流"），引号当成分隔符而不是字面字符，
+     否则明明有这题也搜不到。搜索词本身仍原样留在输入框里 */
+  var toks=q.replace(/["'\u201c\u201d\u300c\u300d\u300e\u300f]/g,' ').toLowerCase().split(/\s+/).filter(Boolean),idx=seIdx(),qHit=[],oHit=[],total=0;
   for(var i=0;i<idx.length;i++){
     var hay=idx[i];if(!hay)continue;
     var all=true;for(var t2=0;t2<toks.length;t2++){if(hay.indexOf(toks[t2])<0){all=false;break;}}
