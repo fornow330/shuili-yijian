@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v129 / 2026-12-31 今日挑战加「连打天数」：挑战页显示连打天数与最长连打、最近 7 天打卡格（格内为当天最好正确题数），打卡历史按日期存 S.daily.hist 并只留最近 45 天；修掉「当天 12 题全错（分数 0）被当成没打卡、连打被误断」的真 bug -->
+<!-- build: 水利一建·闯关课件 v130 / 2026-12-31 规则/玩法/健壮性审计修四项 —— 今日挑战改按科目分桶轮转抽题（四科各 3 道，修掉实测「单科 8/12」把每日挑战变成单科小测的问题）、最长连打单独落盘 S.daily.cb（45 天打卡史裁剪会吞掉历史纪录）、ensureS 无条件清掉未来日期与 45 天前记录（导入旧备份/改系统时间自愈）、删掉场内态死字段 prevBest -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -210,7 +210,7 @@ h1,h2,h3,h4{margin:0}
 var LS='slyj_v01';
 /* v77：无痕模式／隐私设置会把 localStorage 直接封死，写入全部丢——先探一次，能救就当场告诉用户 */
 var STORE_OK=(function(){try{var k='__slyj_probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
-var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spq:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spqw:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},daily:{d:'',score:0,best:0,plays:0,hist:{}},stats:{ans:0,right:0,best:0,days:[]}};
+var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spq:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spqw:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},daily:{d:'',score:0,best:0,plays:0,cb:0,hist:{}},stats:{ans:0,right:0,best:0,days:[]}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
 function ensureS(){
@@ -230,7 +230,18 @@ function ensureS(){
   if(typeof S.daily.d!=='string'||(S.daily.d&&!okDateStr(S.daily.d)))S.daily.d='';
   /* v129：挑战打卡历史 {日期:'YYYY-MM-DD' → 当日最好分}，脏键值一律清掉，避免渲染日历格时读到 NaN */
   if(!S.daily.hist||typeof S.daily.hist!=='object'||Object.prototype.toString.call(S.daily.hist)==='[object Array]')S.daily.hist={};
-  else{var _hh={};for(var _hk in S.daily.hist){if(okDateStr(_hk)){var _hv=+S.daily.hist[_hk];if(_hv>=0&&isFinite(_hv))_hh[_hk]=_hv;}}S.daily.hist=_hh;}
+  else{
+    var _hh={},_hks=[];
+    for(var _hk in S.daily.hist){if(okDateStr(_hk)){var _hv=+S.daily.hist[_hk];if(_hv>=0&&isFinite(_hv)){_hh[_hk]=_hv;_hks.push(_hk);}}}
+    /* v130：导入的备份或改过系统时间的存档可能带着上千天打卡史，超出 45 天的一律丢掉，
+       否则「最长连打」每次渲染都要排几千个键，还会把存档越撑越大 */
+    /* 只保留最近 45 天：未来日期（改系统时间造出来的）和 45 天以前的一律清掉，
+       条数多少都执行——不能等「超过 48 条」才裁，否则少量未来日期会一直躺在存档里 */
+    var _t0=todayStr();
+    for(var _hi=0;_hi<_hks.length;_hi++){var _hdd=ddiff(_t0,_hks[_hi]);if(_hdd<0||_hdd>=45)delete _hh[_hks[_hi]];}
+    S.daily.hist=_hh;
+  }
+  S.daily.cb=+S.daily.cb||0;
   S.daily.score=+S.daily.score||0;S.daily.best=+S.daily.best||0;S.daily.plays=+S.daily.plays||0;
   for(var q in S.wrong){var w=S.wrong[q];if(!w||typeof w!=='object'){S.wrong[q]={n:0};continue;}if(typeof w.n!=='number'||!isFinite(w.n))w.n=0;}
   for(var sk in S.srs){
@@ -2302,25 +2313,46 @@ function mspReset(){mspStop();MSP.on=false;MSP.list=[];MSP.i=0;MSP.right=0;MSP.s
 /* v125：多选薄弱章冲刺——按多选错题累计次数挑错得最多的 3 章（S.wrong 里多选 key 形如 'm'+MBANK 索引） */
 
 /* v127：今日挑战——用当天日期做种子抽题，同一天任何人进来都是同一套 12 道单选 */
-var DAY={on:false,list:[],i:0,right:0,sel:-1,res:null,log:[],saved:false,prevBest:0};
+var DAY={on:false,list:[],i:0,right:0,sel:-1,res:null,log:[],saved:false};
 function daySeed(){
   var st='day'+todayStr(),h=2166136261>>>0;
   for(var i=0;i<st.length;i++){h^=(st.charCodeAt(i)&255);h=(h*16777619)>>>0;}
   return (h%2147483646)+1;
 }
 function dayPool(){
-  var cand=[];
-  for(var i=0;i<BANK.length;i++){
+  /* v130：按科目分桶再轮转取题。旧版直接对全库洗牌，实测 40 天里有 8/12 道同一科的日子——
+     那是单科小测，不是「今天手感」。现在四科各 3 道，科序也由日期种子决定。 */
+  var subs=['sl','fg','jj','gl'],bk={},i,j;
+  for(i=0;i<subs.length;i++)bk[subs[i]]=[];
+  for(i=0;i<BANK.length;i++){
     var b=BANK[i];
     if(!b||!b.q||!b.o||!b.o.length)continue;
     if(Object.prototype.toString.call(b.a)==='[object Array]')continue;
-    cand.push(i);
+    var sk=b.s||'sl';
+    if(!bk[sk])bk[sk]=[];
+    bk[sk].push(i);
   }
-  /* 用线性同余做 Fisher-Yates，种子固定则结果固定；不用 Math.random，同一天两次进页面必须同序 */
+  /* 线性同余洗牌：种子固定则结果固定，同一天两次进页面必须同序（不能用 Math.random） */
   var st=daySeed();
   function nx(){st=(st*48271)%2147483647;return st/2147483647;}
-  for(var j=cand.length-1;j>0;j--){var r=Math.floor(nx()*(j+1));var t=cand[j];cand[j]=cand[r];cand[r]=t;}
-  return cand.slice(0,12);
+  for(i=0;i<subs.length;i++){
+    var arr=bk[subs[i]]||[];
+    for(j=arr.length-1;j>0;j--){var r=Math.floor(nx()*(j+1));var t=arr[j];arr[j]=arr[r];arr[r]=t;}
+  }
+  var order=subs.slice();
+  for(j=order.length-1;j>0;j--){var r2=Math.floor(nx()*(j+1));var t2=order[j];order[j]=order[r2];order[r2]=t2;}
+  var out=[],ptr={};
+  for(i=0;i<subs.length;i++)ptr[subs[i]]=0;
+  while(out.length<12){
+    var got=false;
+    for(i=0;i<order.length&&out.length<12;i++){
+      var k2=order[i],a2=bk[k2]||[],p2=ptr[k2]||0;
+      if(p2>=a2.length)continue;
+      out.push(a2[p2]);ptr[k2]=p2+1;got=true;
+    }
+    if(!got)break;
+  }
+  return out;
 }
 function dayGet(){
   if(!DAY.on)return null;
@@ -2334,7 +2366,6 @@ function dayStart(){
   var pool=dayPool();
   if(!pool.length){DAY.on=false;return;}
   DAY.on=true;DAY.list=pool;DAY.i=0;DAY.right=0;DAY.sel=-1;DAY.res=null;DAY.log=[];DAY.saved=false;
-  DAY.prevBest=+(((S.daily||{}).best)||0);
   if(location.hash!=='#/day')location.hash='#/day';
   render();
 }
@@ -2368,16 +2399,18 @@ function dayChain(){
   return n;
 }
 function dayChainBest(){
-  var h=dayHist(),ds=[];
+  var h=dayHist(),ds=[],best=0;
   for(var k in h)if(okDateStr(k))ds.push(k);
-  if(!ds.length)return 0;
-  ds.sort();
-  var best=1,cur=1;
-  for(var i=1;i<ds.length;i++){
-    if(ddiff(ds[i],ds[i-1])===1)cur++;else cur=1;
-    if(cur>best)best=cur;
+  if(ds.length){
+    ds.sort();var cur=1;best=1;
+    for(var i=1;i<ds.length;i++){
+      if(ddiff(ds[i],ds[i-1])===1)cur++;else cur=1;
+      if(cur>best)best=cur;
+    }
   }
-  return best;
+  /* v130：与落盘的历史最长连打取大，避免 45 天裁剪把更早的纪录抹掉 */
+  var rec=+(((S.daily||{}).cb)||0);
+  return best>rec?best:rec;
 }
 /* 打卡历史只留最近 45 天：既够画 7 日格和算最长连打，也不会让存档无限长 */
 function dayTrim(){
@@ -2401,6 +2434,9 @@ function dayFinish(){
   if(!S.daily.hist||typeof S.daily.hist!=='object'||Object.prototype.toString.call(S.daily.hist)==='[object Array]')S.daily.hist={};
   if(DAY.right>(+S.daily.hist[d]||0))S.daily.hist[d]=DAY.right;
   dayTrim();
+  /* v130：最长连打单独存——打卡史只留 45 天，不落盘的话超过 45 天的连打会被裁剪吞掉 */
+  var _ch=dayChain();
+  if(_ch>(+S.daily.cb||0))S.daily.cb=_ch;
   save();
 }
 function dayReset(){DAY.on=false;DAY.list=[];DAY.i=0;DAY.right=0;DAY.sel=-1;DAY.res=null;DAY.log=[];DAY.saved=false;}
@@ -4654,6 +4690,7 @@ function mergeState(inc){
       if((+_id2.plays||0)>(+S.daily.plays||0))S.daily.plays=+_id2.plays;
     }
     if((+_id2.best||0)>(+S.daily.best||0))S.daily.best=+_id2.best;
+    if((+_id2.cb||0)>(+S.daily.cb||0))S.daily.cb=+_id2.cb;
     if(_id2.hist&&typeof _id2.hist==='object'){
       S.daily.hist=(S.daily.hist&&typeof S.daily.hist==='object')?S.daily.hist:{};
       for(var _hk2 in _id2.hist){if(!okDateStr(_hk2))continue;var _hv2=+_id2.hist[_hk2]||0;
