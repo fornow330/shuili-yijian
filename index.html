@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v131 / 2027-01-02 测评轮修四处 —— esc 补转义双引号与单引号（搜题框输入含 " 时关键词被截断，且能往 input 上注入属性）、键盘数字键与 Enter 从 2 个答题页补齐到全部 6 个（多选/多选限时/单选极速/错题极速清/今日挑战/历年真题，此前同一应用两种手感）、今日挑战开卷时钉住当天日期（跨零点答题成绩不再记到第二天）、今日题池按日期缓存；搜题把引号当分隔符（粘贴「围堰」"导流" 这类带引号的串能直接命中） -->
+<!-- build: 水利一建·闯关课件 v132 / 2027-01-02 内容质量轮 —— 修掉题库里 4 处文字病句（「安全超高超高值」重复、「耐久性和和易性」「强度和和易性」缺顿号，用运行时修正层改字段文本，不重建压缩数据）；今日挑战加入考点级去重（qTopic 抹掉「关于/下列/说法/正确的是」这类提问模板词后比主干，同科同场不再出两道措辞微调的同一考点题）；同步更新全库指纹基线 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1540,6 +1540,18 @@ function vCaseOne(id){
 var QZ={list:[],i:0,pick:-1,right:0,streak:0};
 var _QKC={};
 function qKey(s){var t=String(s||'');var v=_QKC[t];if(v!==undefined)return v;v=t.replace(/[\s\u3000（）()【】、，。；：？,.;:?!"'“”‘’—\-]/g,'');_QKC[t]=v;return v;}
+/* v132：考点指纹（比 qKey 更粗）。qKey 只抹标点，题库里「关于X，下列说法正确的是」
+   与「依据现行规范，X 的正确做法是」会算两道，同场抽题时其实是同一考点重复。
+   这里再抹掉提问模板词，只留主干，同科同场只取一道 */
+var _QTKC={};
+function qTopic(s){
+  var t=String(s||'').replace(/（[\s\u3000]*）/g,'');
+  var v=_QTKC[t];if(v!==undefined)return v;
+  v=t.replace(/依据现行规范|现行规范|相关规定中|有关规定中|有关规定|规定中|关于|下列|以下|说法|表述|叙述|正确|错误|不正确|不对|的是|不是|有误|的做法|做法/g,'');
+  v=v.replace(/均|都|一般|通常|应当|的|是/g,'');
+  v=v.replace(/[\s\u3000（）()【】、，。；：？,.;:?!"'“”‘’—\-·]/g,'');
+  _QTKC[t]=v;return v;
+}
 function uniqByKey(pool){
   var seen={},out=[];
   for(var i=0;i<pool.length;i++){var qi=pool[i],b=BANK[qi];if(!b)continue;var k=qKey(b.q);if(seen[k])continue;seen[k]=1;out.push(qi);}
@@ -2345,17 +2357,22 @@ function dayPool(){
   }
   var order=subs.slice();
   for(j=order.length-1;j>0;j--){var r2=Math.floor(nx()*(j+1));var t2=order[j];order[j]=order[r2];order[r2]=t2;}
-  var out=[],ptr={};
-  for(i=0;i<subs.length;i++)ptr[subs[i]]=0;
+  var out=[],ptr={},used={},skipped=0;
+  for(i=0;i<subs.length;i++){ptr[subs[i]]=0;used[subs[i]]={};}
   while(out.length<12){
     var got=false;
     for(i=0;i<order.length&&out.length<12;i++){
       var k2=order[i],a2=bk[k2]||[],p2=ptr[k2]||0;
+      /* v132：同科内换到下一个「主干不重复」的题。题库里同一考点常有 5～8 道措辞微调版
+         （「下列关于X…正确的是」「依据现行规范，X 的做法是」…），qKey 去重抓不到 */
+      while(p2<a2.length){var _tk=qTopic(BANK[a2[p2]].q);if(!used[k2][_tk]){used[k2][_tk]=1;break;}p2++;skipped++;}
+      ptr[k2]=p2;
       if(p2>=a2.length)continue;
       out.push(a2[p2]);ptr[k2]=p2+1;got=true;
     }
     if(!got)break;
   }
+  DAY._skipped=skipped;
   DAY._pk=_dk;DAY._pool=out.slice();
   return out;
 }
@@ -5958,6 +5975,17 @@ window.ZTD=NEW_ZT;
     m.a=m.a.map(function(x){return x;});
   }
   window.__FIXED=fixed;window.__MARKED=marked;
+})();
+/* v132：少量文字病句的运行时修正层。题库主体在压缩包里、构建脚本不在仓库，
+   只改字段文本比重建数据安全：题量、索引、答案下标一律不动 */
+(function(){
+  var RULES=[['安全超高超高值','安全超高值'],['耐久性和和易性','耐久性、和易性'],['强度和和易性','强度、和易性']];
+  function ft(t){if(typeof t!=='string')return t;for(var i=0;i<RULES.length;i++){if(t.indexOf(RULES[i][0])>-1)t=t.split(RULES[i][0]).join(RULES[i][1]);}return t;}
+  function fb(arr){if(!arr)return;for(var i=0;i<arr.length;i++){var b=arr[i];if(!b||typeof b!=='object')continue;
+    if(b.q)b.q=ft(b.q);
+    if(b.o)for(var j=0;j<b.o.length;j++)b.o[j]=ft(b.o[j]);
+    if(b.e)b.e=ft(b.e);}}
+  fb(BANK);fb(MBANK);
 })();
 }
 
