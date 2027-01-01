@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v130 / 2026-12-31 规则/玩法/健壮性审计修四项 —— 今日挑战改按科目分桶轮转抽题（四科各 3 道，修掉实测「单科 8/12」把每日挑战变成单科小测的问题）、最长连打单独落盘 S.daily.cb（45 天打卡史裁剪会吞掉历史纪录）、ensureS 无条件清掉未来日期与 45 天前记录（导入旧备份/改系统时间自愈）、删掉场内态死字段 prevBest -->
+<!-- build: 水利一建·闯关课件 v131 / 2027-01-02 测评轮修四处 —— esc 补转义双引号与单引号（搜题框输入含 " 时关键词被截断，且能往 input 上注入属性）、键盘数字键与 Enter 从 2 个答题页补齐到全部 6 个（多选/多选限时/单选极速/错题极速清/今日挑战/历年真题，此前同一应用两种手感）、今日挑战开卷时钉住当天日期（跨零点答题成绩不再记到第二天）、今日题池按日期缓存 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1107,7 +1107,7 @@ function topCate(){var r=wrongByCate(),b='',n=0;for(var k in r){if(r[k]>n){n=r[k
 
 /* ============ 工具 ============ */
 function el(id){return document.getElementById(id);}
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function nl2br(s){return esc(s).replace(/\n/g,'<br>');}
 function daysLeft(){
   var ed=okDateStr(S.exam)?S.exam:DEF.exam;
@@ -2320,6 +2320,10 @@ function daySeed(){
   return (h%2147483646)+1;
 }
 function dayPool(){
+  /* v131：同一天多次进页面（切视图、来回点「再打一遍」）不用重算。整池洗完要遍历 6500+ 题，
+     进一次页面 3～5ms，缓存命中后近似 0。种子只跟日期走，跨天自然失效。 */
+  var _dk=todayStr();
+  if(DAY._pk===_dk&&DAY._pool&&DAY._pool.length)return DAY._pool.slice();
   /* v130：按科目分桶再轮转取题。旧版直接对全库洗牌，实测 40 天里有 8/12 道同一科的日子——
      那是单科小测，不是「今天手感」。现在四科各 3 道，科序也由日期种子决定。 */
   var subs=['sl','fg','jj','gl'],bk={},i,j;
@@ -2352,6 +2356,7 @@ function dayPool(){
     }
     if(!got)break;
   }
+  DAY._pk=_dk;DAY._pool=out.slice();
   return out;
 }
 function dayGet(){
@@ -2366,6 +2371,8 @@ function dayStart(){
   var pool=dayPool();
   if(!pool.length){DAY.on=false;return;}
   DAY.on=true;DAY.list=pool;DAY.i=0;DAY.right=0;DAY.sel=-1;DAY.res=null;DAY.log=[];DAY.saved=false;
+  /* v131：开工时把日期钉住。跨零点还在答题的话，成绩要记在开卷那天，不能落到第二天 */
+  DAY.d=todayStr();
   if(location.hash!=='#/day')location.hash='#/day';
   render();
 }
@@ -2424,7 +2431,7 @@ function dayTrim(){
 function dayFinish(){
   if(DAY.saved)return;
   DAY.saved=true;
-  var d=todayStr();
+  var d=DAY.d||todayStr();
   if(!S.daily||typeof S.daily!=='object'||Object.prototype.toString.call(S.daily)==='[object Array]')S.daily={d:'',score:0,best:0,plays:0};
   if(S.daily.d!==d){S.daily.d=d;S.daily.score=0;S.daily.plays=0;}
   S.daily.plays=(+S.daily.plays||0)+1;
@@ -3565,6 +3572,28 @@ window.addEventListener('storage',function(e){
       if(k==='Enter'){if(press('[data-exn]')||press('[data-exsub]')){e.preventDefault();}return;}
       if(k==='ArrowRight'){if(press('[data-exn]')){e.preventDefault();}return;}
       if(k==='ArrowLeft'){if(press('[data-exprev]')){e.preventDefault();}return;}
+    }
+    /* v131：键盘快捷键补齐。原来只有练手池(quiz)和模拟考(exam)能用数字键，
+       多选、多选限时、单选极速、错题极速清、今日挑战全得点鼠标，同一个应用两种手感 */
+    if(v==='day'){
+      if(num>=0){if(press('[data-dayo="'+num+'"]')){e.preventDefault();}return;}
+      if(k==='Enter'||k===' '){if(press('[data-dayn="1"]')||press('[data-day="1"]')){e.preventDefault();}return;}
+      return;
+    }
+    if(v==='mq'||v==='zt'){
+      if(num>=0){if(press('[data-mo="'+num+'"]')){e.preventDefault();}return;}
+      if(k==='Enter'||k===' '){if(press('[data-mnext]')||press('[data-msub]')){e.preventDefault();}return;}
+      return;
+    }
+    if(v==='msp'){
+      if(num>=0){if(press('[data-mp="'+num+'"]')){e.preventDefault();}return;}
+      if(k==='Enter'||k===' '){if(press('[data-mpn]')||press('[data-mps]')||press('[data-mspa]')){e.preventDefault();}return;}
+      return;
+    }
+    if(v==='spq'||v==='spqw'){
+      if(num>=0){if(press('[data-sqo="'+num+'"]')){e.preventDefault();}return;}
+      if(k==='Enter'||k===' '){if(press('[data-sqn]')||press('[data-sqa]')){e.preventDefault();}return;}
+      return;
     }
   });
 })();
