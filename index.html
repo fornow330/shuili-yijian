@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v134 / 2027-01-02 玩法轮 —— 新增「变体验证」：错题本里每个考点从同科另挑一道问法不同的题来考（qKey 不同、qTopic 相同），答对才把这次通过记回原来那道错题（markRightForce，同一天同一原题只认一次），答错不推进，避免背答案文字；全库 1927 个考点中 718 个（37%）有真变体，找不到的回落原题不硬凑；抽题一次约 25ms。另把「写了一半的案例草稿也在备份里」写进备份页说明 -->
+<!-- build: 水利一建·闯关课件 v135 / 2027-01-02 备份完整性轮 —— 修一个真 bug：进度备份（exportStr）只导了 22 个字段，漏掉 daily/cwd/msp/spq/spqw，换手机导入后今日挑战战绩与连打天数、写了一半的案例草稿、单选限时/单选极速/多选限时的历史最好成绩全部归零（v133 只补了导入侧的字段表，导出侧漏了，等于备份里根本没这些数据）。现补进 exportStr 与 doReplace 字段表，并把备份页说明写清这几项都在备份里 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -4732,7 +4732,7 @@ function vDash(){
 /* ===== v27 进度导出 / 导入 ===== */
 var DBT={txt:'',prev:null,arm:'',msg:'',shown:false};
 var IMPPRE='SLYJ1:';
-function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{},why:S.why||{},fav:S.fav||{},ztw:S.ztw||{},raid:S.raid||{}});}
+function exportStr(){return IMPPRE+JSON.stringify({v:1,t:new Date().toISOString(),exam:S.exam,start:S.start,done:S.done,read:S.read,wrong:S.wrong,srs:S.srs,bad:S.bad,caseCk:S.caseCk,caseBest:S.caseBest,stats:S.stats,wk:S.wk,game:S.game,examBest:S.examBest,examLog:S.examLog,curSub:S.curSub,cw:S.cw,sp:S.sp,lg:S.lg||{},why:S.why||{},fav:S.fav||{},ztw:S.ztw||{},raid:S.raid||{},msp:S.msp,spq:S.spq,spqw:S.spqw,daily:S.daily||null,cwd:S.cwd||{}});}
 function looksLikeState(o){
   if(!o||typeof o!=='object'||Object.prototype.toString.call(o)==='[object Array]')return false;
   if(o.stats&&typeof o.stats==='object')return true;
@@ -4862,7 +4862,7 @@ function mergeState(inc){
   S.wk=S.wk||{};for(var k7 in (inc.wk||{})){var a7=S.wk[k7],b7=inc.wk[k7];if(!a7){S.wk[k7]=b7;}else{a7.ans=Math.max(a7.ans||0,b7.ans||0);a7.right=Math.max(a7.right||0,b7.right||0);a7.wrong=Math.max(a7.wrong||0,b7.wrong||0);a7.cat=a7.cat||{};for(var c7 in (b7.cat||{})){a7.cat[c7]=Math.max(a7.cat[c7]||0,b7.cat[c7]||0);}}}
 }
 function doReplace(inc){
-  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg','why','fav','ztw','raid','daily','cwd'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
+  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg','why','fav','ztw','raid','daily','cwd','msp','spq','spqw'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
   if(inc.exam)S.exam=inc.exam;if(inc.start)S.start=inc.start;
   ensureS();ensureSrs();sanitizeLite();
 }
@@ -4917,7 +4917,7 @@ function vData(){
   }
   h+='</div>';
 
-  h+='<div class="card" style="padding:13px"><div class="tiny muted" style="line-height:1.9">换设备就靠这个：旧手机导出 → 传到新手机（微信/网盘都行）→ 新手机里选文件导入。导出的文件是纯文本 JSON，不含任何图片，几十 KB。<br>案例默写/动笔批改写了一半的草稿也在这份备份里，换机后接着写。</div></div>';
+  h+='<div class="card" style="padding:13px"><div class="tiny muted" style="line-height:1.9">换设备就靠这个：旧手机导出 → 传到新手机（微信/网盘都行）→ 新手机里选文件导入。导出的文件是纯文本 JSON，不含任何图片，几十 KB。<br>以前备份里漏过几样：案例默写/动笔批改写了一半的草稿、今日挑战的战绩与连打天数、单选限时／单选极速／多选限时的历史最好成绩——现在都在这份备份里，换机后原样接着用。</div></div>';
   return h;
 }
 function v27Click(){
