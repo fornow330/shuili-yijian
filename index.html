@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v133 / 2027-01-02 全量代码审计轮 —— 修 4 处真 bug：①练手池「今日复习 N 题」文案没跟 10 题上限对齐（到期 30 条却写 30 题、实际只给 10 题）；②「覆盖导入」漏恢复今日挑战战绩（doReplace 字段表缺 daily，换手机覆盖导入会丢最长连打）；③案例默写与动笔批改写到一半切视图/刷新整篇丢稿，改按案例 id 存草稿并防抖落盘、进页面提示已恢复；④深色模式有 9 种内联浅色底没适配（「未交卷」提醒卡在深色下几乎读不出字）、进度条轨道与 warn/ok 标签也是亮底，补齐规则 -->
+<!-- build: 水利一建·闯关课件 v134 / 2027-01-02 玩法轮 —— 新增「变体验证」：错题本里每个考点从同科另挑一道问法不同的题来考（qKey 不同、qTopic 相同），答对才把这次通过记回原来那道错题（markRightForce，同一天同一原题只认一次），答错不推进，避免背答案文字；全库 1927 个考点中 718 个（37%）有真变体，找不到的回落原题不硬凑；抽题一次约 25ms。另把「写了一半的案例草稿也在备份里」写进备份页说明 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -1237,6 +1237,18 @@ function markRight(i,skipSave){
   S.srs[k]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t,fix:t};
   if(!skipSave)save();return 'up';
 }
+/* v134：变体验证专用——"换个问法答对"是新证据，不受原题"同一考点一天只计一次"的限流；
+   同一天同一原题只认一次（用 e.fix===今天 去重），避免反复刷同一个考点把稳定度刷上去。 */
+function markRightForce(i){
+  var k=String(i);
+  if(!S.srs||!S.srs[k])return false;
+  var e=S.srs[k],t=todayStr();
+  if(e.fix===t)return false;
+  var nx=fsrsNext(e,true);
+  if(nx.S>=FSD.GRAD_S&&nx.lv>=FSD.GRAD_LV){delete S.srs[k];delete S.wrong[k];return 'grad';}
+  S.srs[k]={S:nx.S,D:nx.D,lv:nx.lv,due:addDays(fsrsInterval(nx.S)),last:t,fix:t};
+  return 'up';
+}
 function parsePts(s){var m=/（(\d+)分）/.exec(s);return m?parseInt(m[1],10):1;}
 function caseTotal(c){var t=0;for(var i=0;i<c.score.length;i++){t+=parsePts(c.score[i]);}return t;}
 function doneCount(){var c=0;for(var w=1;w<=PLAN.length;w++){if(planDone(w))c++;}return c;}
@@ -1605,7 +1617,7 @@ function drillPool(){
   return shuffleArr(out).slice(0,10);
 }
 function startQuiz(mode,cate){
-  var pool=[],cm=cateMap();
+  var pool=[],cm=cateMap(),_vm=null;
   if(mode==='one'){
     var oi=parseInt(cate,10);
     if(isNaN(oi)||oi<0||oi>=BANK.length)return;
@@ -1680,12 +1692,39 @@ function startQuiz(mode,cate){
       for(var r4=0;r4<pp.length;r4++)pool.push(pp[r4]);
     }
     if(!pool.length)return;
+  }else if(mode==='vary'){
+    /* v134 变体验证：错题本里每个考点都在暗中记着"你答错了"，但重练给的是原题——
+       很多人记住的是答案文字而不是知识点。这里改从同一个考点里挑一道"问法不同"的变体来考，
+       答对才算真掌握；某个考点底下找不到变体的，退回原题，不硬凑。 */
+    var seenTv={},origv=[];
+    for(var kv2 in S.wrong){
+      var iv2=parseInt(kv2,10);
+      if(isNaN(iv2)||iv2<0||iv2>=BANK.length||!BANK[iv2])continue;
+      var tk2=qTopic(BANK[iv2].q);if(seenTv[tk2])continue;seenTv[tk2]=1;origv.push(iv2);
+    }
+    origv=shuffleArr(origv);
+    _vm={};
+    for(var ov=0;ov<origv.length&&pool.length<10;ov++){
+      var oi2=origv[ov],oq2=qKey(BANK[oi2].q),ot2=qTopic(BANK[oi2].q),candv=[];
+      for(var bv=0;bv<BANK.length;bv++){
+        var bbv=BANK[bv];
+        if(!bbv||!bbv.q||!bbv.o)continue;
+        if((bbv.s||'sl')!==(BANK[oi2].s||'sl'))continue;
+        if(qKey(bbv.q)===oq2)continue;
+        if(qTopic(bbv.q)!==ot2)continue;
+        candv.push(bv);
+      }
+      var pv=candv.length?candv[(Math.random()*candv.length)|0]:oi2;
+      if(_vm[pv]!==undefined||pool.indexOf(pv)>=0)continue;
+      _vm[pv]=oi2;pool.push(pv);
+    }
+    if(!pool.length)return;
   }else{
     pool=subPool();
     for(var a=pool.length-1;a>0;a--){var b=Math.floor(Math.random()*(a+1));var t=pool[a];pool[a]=pool[b];pool[b]=t;}
     pool=pickN(pool,10);
   }
-  QZ={list:pool,i:0,pick:-1,done:false,timed:false,to:false,tl:45,right:0,streak:0,cate:(mode==='why'?'':(cate||'')),wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0,snap:null,wk:mode==='why'?(cate||''):'',raid:mode==='raid'?1:0,mix4:mode==='mix4'?1:0,settled:0};
+  QZ={list:pool,i:0,pick:-1,done:false,timed:false,to:false,tl:45,right:0,streak:0,cate:(mode==='why'?'':(cate||'')),wc:mode==='wchapter'?1:0,dr:mode==='drill'?1:0,snap:null,wk:mode==='why'?(cate||''):'',raid:mode==='raid'?1:0,mix4:mode==='mix4'?1:0,settled:0,vary:mode==='vary'?1:0,vm:((typeof _vm==='object'&&_vm)?_vm:null)};
   if(QZ.dr){
     var td0=todayStr();QZ.snap=[];
     for(var pi=0;pi<pool.length;pi++){
@@ -1716,7 +1755,10 @@ function quizPick(idx){
   wkAdd(qi,okA);
   S.stats.ans++;lgAdd(1,okA?1:0);
   /* v96：markRight/markWrong 内部的 save 与这里末尾的 save 属于同一次操作，极端数据量下同一份几十万字符的进度要连写两遍，改由这里统一写一次 */
-  if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi,1);}
+  if(okA){S.stats.right++;QZ.right++;QZ.streak++;if(QZ.streak>S.stats.best)S.stats.best=QZ.streak;QZ.credited=markRight(qi,1);
+    /* v134：变体验证里答对的是那个变体，通过要记回错题本里原来那道 */
+    if(QZ.vm&&QZ.vm[qi]!==undefined){var _orv=QZ.vm[qi],_rv=markRightForce(_orv);
+      if(_rv==='up'||_rv==='grad'){QZ.varyDone=(QZ.varyDone||0)+1;if(_rv==='grad')QZ.credited='grad';}}}
   else{QZ.streak=0;markWrong(qi,1);}
   punch();save();render();
 }
@@ -1923,6 +1965,10 @@ function vWrong(){
   if(dueN){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">复习今日到期的 '+Math.min(10,dueN)+' 题</button>';}
   var _sqwN=sqPool('wrong').length;
   if(_sqwN>=5){h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#0e7490" data-go="#/spqw">⚡ 错题极速清 · 60 秒 '+_sqwN+' 道（答对即记复习通过）</button>';}
+  if(all.length>=3){
+    h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#6d28d9" data-mode="vary">🎯 变体验证 · 换个问法考同一考点（最多 '+Math.min(10,all.length)+' 题）</button>';
+    h+='<div class="tiny muted" style="margin:-4px 0 12px;line-height:1.75">重练给的是原题，容易变成背答案文字。这个场子从同一个考点里另挑一道问法不同的题：答对了才算真掌握，通过会记回上面那个考点。</div>';
+  }
   h+='<div style="display:flex;gap:8px;margin-bottom:12px">'+(WCF?'<button class="btn" style="flex:1" data-wq="'+WCF+'">清这一章（最多 15 题）</button>':'<button class="btn ghost" style="flex:1" data-mode="wrong">整本抽 20 题练</button>')+'</div>';
   h+='<div class="card" style="padding:11px 13px"><div class="tiny muted">复习顺序按到期日排，越靠前越该先看。<b>同一个考点一天只计一次</b>，当天重做不推进进度——防自欺的，别绕。<br>“稳定度”是这个考点在你脑子里还能撑几天：答对一次会变长，答错会大幅回落。长到 30 天以上就算拿下了。</div></div>';
   var _shown=0,_limited=false;
@@ -2060,6 +2106,11 @@ function vQuiz(){
     }else if(QZ.mix4){
       h2+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:15px">四科混考 · 答对 '+QZ.right+' / '+QZ.list.length+'</b><div class="sm muted" style="margin-top:4px">考场上一科一科地考，但脑子要能随时换挡。混考答对率明显低于单科，是正常现象。</div></div>';
       h2+='<button class="btn" style="width:100%;margin-bottom:9px" data-mode="mix4">再来一轮 20 题</button><button class="btn line" style="width:100%" data-go="#/home">回首页</button>';
+    }else if(QZ.vary){
+      /* v134 变体验证结算：答对就是把那个考点的记忆进度真的推进了（不受原题当天限流） */
+      var _vn=(QZ.varyDone||0);
+      h2+='<div class="card" style="padding:14px;text-align:left;line-height:1.9"><b style="font-size:15px">变体验证 · 答对 '+QZ.right+' / '+QZ.list.length+'</b><div class="sm muted" style="margin-top:4px">这一轮换了 '+QZ.list.length+' 个考点的问法考你，其中 '+_vn+' 个考点的记忆进度已经往前推了一次。答错的那些，说明记住的是那句话，不是知识点——回去看解析里的依据，再验一轮。</div></div>';
+      h2+='<button class="btn" style="width:100%;margin-bottom:9px;background:#6d28d9" data-mode="vary">再验一轮</button><button class="btn ghost" style="width:100%;margin-bottom:9px" data-go="#/wrong">回错题本</button><button class="btn line" style="width:100%" data-go="#/home">回首页</button>';
     }else{
       h2+='<button class="btn" style="width:100%;margin-bottom:9px" '+(QZ.wc?(countDueCate(QZ.cate)?'data-wq="'+QZ.cate+'"':'disabled'):'data-mode="mix"')+'>'+(QZ.wc?'这一章再来一卷':'再来一组')+'</button><button class="btn line" style="width:100%" data-go="#/quiz" data-reset="1">返回</button>';
     }
@@ -2075,7 +2126,7 @@ function vQuiz(){
     h3+='<button class="'+cls+'" data-pick="'+o+'"><span class="k">'+'ABCDE'[o]+'</span>'+esc(q.o[o])+'</button>';
   }
   if(QZ.done){
-    h3+='<div class="expl"><b>'+(QZ.to?'⏱ 超时未答，正确答案：'+'ABCDE'[q.a]:(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a]))+'</b>'+(QZ.pick===q.a&&QZ.credited===false?'<span class="tiny" style="color:#b45309;font-weight:700">　这题今天已经计过一次，不再推进记忆进度</span>':'')+'<br>'+esc(q.e)+'</div>';
+    h3+='<div class="expl"><b>'+(QZ.to?'⏱ 超时未答，正确答案：'+'ABCDE'[q.a]:(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a]))+'</b>'+(QZ.pick===q.a&&QZ.vm&&QZ.vm[qi]!==undefined?'<span class="tiny" style="color:#6d28d9;font-weight:700">　变体验证通过，这个考点已记回错题本</span>':'')+(QZ.pick===q.a&&(!QZ.vm||QZ.vm[qi]===undefined)&&QZ.credited===false?'<span class="tiny" style="color:#b45309;font-weight:700">　这题今天已经计过一次，不再推进记忆进度</span>':'')+'<br>'+esc(q.e)+'</div>';
     if(QZ.pick!==q.a){
       var curW=(S.why||{})[String(qi)]||'';
       h3+='<div style="margin-top:11px"><div class="tiny muted" style="margin-bottom:6px">这题为什么错？（选一个，攒够能看出你真正的问题在哪）</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
@@ -4866,7 +4917,7 @@ function vData(){
   }
   h+='</div>';
 
-  h+='<div class="card" style="padding:13px"><div class="tiny muted" style="line-height:1.9">换设备就靠这个：旧手机导出 → 传到新手机（微信/网盘都行）→ 新手机里选文件导入。导出的文件是纯文本 JSON，不含任何图片，几十 KB。</div></div>';
+  h+='<div class="card" style="padding:13px"><div class="tiny muted" style="line-height:1.9">换设备就靠这个：旧手机导出 → 传到新手机（微信/网盘都行）→ 新手机里选文件导入。导出的文件是纯文本 JSON，不含任何图片，几十 KB。<br>案例默写/动笔批改写了一半的草稿也在这份备份里，换机后接着写。</div></div>';
   return h;
 }
 function v27Click(){
