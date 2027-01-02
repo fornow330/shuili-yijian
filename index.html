@@ -2126,7 +2126,7 @@ function vQuiz(){
     h3+='<button class="'+cls+'" data-pick="'+o+'"><span class="k">'+'ABCDE'[o]+'</span>'+esc(q.o[o])+'</button>';
   }
   if(QZ.done){
-    h3+='<div class="expl"><b>'+(QZ.to?'⏱ 超时未答，正确答案：'+'ABCDE'[q.a]:(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a]))+'</b>'+(QZ.pick===q.a&&QZ.vm&&QZ.vm[qi]!==undefined?'<span class="tiny" style="color:#6d28d9;font-weight:700">　变体验证通过，这个考点已记回错题本</span>':'')+(QZ.pick===q.a&&(!QZ.vm||QZ.vm[qi]===undefined)&&QZ.credited===false?'<span class="tiny" style="color:#b45309;font-weight:700">　这题今天已经计过一次，不再推进记忆进度</span>':'')+'<br>'+esc(q.e)+'</div>';
+    h3+='<div class="expl"><b>'+(QZ.to?'⏱ 超时未答，正确答案：'+'ABCDE'[q.a]:(QZ.pick===q.a?'✅ 答对':'❌ 答错，正确答案：'+'ABCDE'[q.a]))+'</b>'+(QZ.pick===q.a&&QZ.vm&&QZ.vm[qi]!==undefined?'<span class="tiny" style="color:#6d28d9;font-weight:700">　变体验证通过 · 这个考点记忆进度往前推了一次</span>':'')+(QZ.pick===q.a&&(!QZ.vm||QZ.vm[qi]===undefined)&&QZ.credited===false?'<span class="tiny" style="color:#b45309;font-weight:700">　这题今天已经计过一次，不再推进记忆进度</span>':'')+'<br>'+esc(q.e)+'</div>';
     if(QZ.pick!==q.a){
       var curW=(S.why||{})[String(qi)]||'';
       h3+='<div style="margin-top:11px"><div class="tiny muted" style="margin-bottom:6px">这题为什么错？（选一个，攒够能看出你真正的问题在哪）</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
