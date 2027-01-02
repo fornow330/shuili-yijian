@@ -1,4 +1,4 @@
-<!-- build: 水利一建·闯关课件 v132 / 2027-01-02 内容质量轮 —— 修掉题库里 4 处文字病句（「安全超高超高值」重复、「耐久性和和易性」「强度和和易性」缺顿号，用运行时修正层改字段文本，不重建压缩数据）；今日挑战加入考点级去重（qTopic 抹掉「关于/下列/说法/正确的是」这类提问模板词后比主干，同科同场不再出两道措辞微调的同一考点题）；同步更新全库指纹基线 -->
+<!-- build: 水利一建·闯关课件 v133 / 2027-01-02 全量代码审计轮 —— 修 4 处真 bug：①练手池「今日复习 N 题」文案没跟 10 题上限对齐（到期 30 条却写 30 题、实际只给 10 题）；②「覆盖导入」漏恢复今日挑战战绩（doReplace 字段表缺 daily，换手机覆盖导入会丢最长连打）；③案例默写与动笔批改写到一半切视图/刷新整篇丢稿，改按案例 id 存草稿并防抖落盘、进页面提示已恢复；④深色模式有 9 种内联浅色底没适配（「未交卷」提醒卡在深色下几乎读不出字）、进度条轨道与 warn/ok 标签也是亮底，补齐规则 -->
 <!DOCTYPE html>
 <!--
   水利一建 · 闯关式备考系统（一级建造师 · 水利水电工程）
@@ -51,6 +51,14 @@ html.dark [style*="background:#f5fbfc"],html.dark [style*="background:#f7fbfc"],
 html.dark [style*="background:#effaf3"]{background:#13251c!important}
 html.dark [style*="background:#fdf3f3"]{background:#2a1719!important}
 html.dark [style*="background:#fff8ed"]{background:#2a2116!important}
+html.dark [style*="background:#fef9ec"],html.dark [style*="background:#fdf6ec"],html.dark [style*="background:#fbfaf5"]{background:#2a2116!important}
+html.dark [style*="background:#fde8ec"]{background:#2a1719!important}
+html.dark [style*="background:#f1f8f7"]{background:#13251c!important}
+html.dark [style*="background:#eef6f9"],html.dark [style*="background:#f0f9f9"],html.dark [style*="background:#f7fbfd"],html.dark [style*="background:#f2fbfa"]{background:#16232b!important}
+html.dark [style*="border:1px solid #efe6cf"],html.dark [style*="border:1px solid #f6d38a"],html.dark [style*="border:1px solid #e5eef3"]{border-color:#3a4a55!important}
+html.dark .bar{background:#22333d}
+html.dark .tag.warn{background:#2a2116;color:#f0b775}
+html.dark .tag.ok{background:#13251c;color:#7ee0a8}
 html.dark [style*="border:1px solid #d7ecf2"],html.dark [style*="border:1px dashed #f8c98a"],html.dark [style*="border:1px solid #dbeef4"]{border-color:#2a3944!important}
 html.dark [style*="color:#0b5566"],html.dark [style*="color:#243b4a"],html.dark [style*="color:#33475b"],html.dark [style*="color:#10202c"]{color:#cfe6ee!important}
 html.dark [style*="color:#8a4b09"]{color:#f0b775!important}
@@ -210,7 +218,7 @@ h1,h2,h3,h4{margin:0}
 var LS='slyj_v01';
 /* v77：无痕模式／隐私设置会把 localStorage 直接封死，写入全部丢——先探一次，能救就当场告诉用户 */
 var STORE_OK=(function(){try{var k='__slyj_probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
-var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spq:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spqw:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},daily:{d:'',score:0,best:0,plays:0,cb:0,hist:{}},stats:{ans:0,right:0,best:0,days:[]}};
+var DEF={exam:'2027-09-11',start:'2026-12-28',done:{},read:{},wrong:{},bad:{g3:[]},srs:{},ztw:{},caseCk:{},caseBest:{},fav:{},raid:{lv:0,cleared:0,fail:0},msp:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spq:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},spqw:{plays:0,best:0,bestStreak:0,bestAcc:0,lastScore:0,lastDate:'',lastAcc:0,weekRef:'',weekPlays:0},daily:{d:'',score:0,best:0,plays:0,cb:0,hist:{}},stats:{ans:0,right:0,best:0,days:[]},cwd:{}};
 var S=(function(){try{var r=JSON.parse(localStorage.getItem(LS));if(!r)return JSON.parse(JSON.stringify(DEF));var o=JSON.parse(JSON.stringify(DEF));for(var k in r){o[k]=r[k];}o.stats.ans=o.stats.ans||0;return o;}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 /* ===== v46 进度数据归一化：旧版/手工改动/半截导入的文件不再把页面打崩 ===== */
 function ensureS(){
@@ -218,7 +226,7 @@ function ensureS(){
   /* v76：导入的备份可能写着非法日期（手改、旧版本占位），这里就换成默认，别等渲染时再兜 */
   S.exam=(typeof S.exam==='string'&&okDateStr(S.exam))?S.exam:DEF.exam;
   S.start=(typeof S.start==='string'&&okDateStr(S.start))?S.start:DEF.start;
-  ['done','read','sp','caseCk','caseBest','srs','cw','wk','game','fav'].forEach(function(k){
+  ['done','read','sp','caseCk','caseBest','srs','cw','wk','game','fav','cwd'].forEach(function(k){
     var v=S[k];
     if(!v||typeof v!=='object'||Object.prototype.toString.call(v)==='[object Array]')S[k]={};
   });
@@ -1484,7 +1492,7 @@ function vCase(){
 /* ============ 案例默写模式 ============ */
 var M={on:false,id:'',endAt:0,timer:null,done:false,text:''};
 function stopMO(){if(M.timer){clearInterval(M.timer);M.timer=null;}}
-function startMO(id){M={on:true,id:id,endAt:Date.now()+1200000,timer:null,done:false,text:''};render();}
+function startMO(id){M={on:true,id:id,endAt:Date.now()+1200000,timer:null,done:false,text:((S.cwd&&typeof S.cwd[id]==='string')?S.cwd[id]:''),restored:!!(S.cwd&&typeof S.cwd[id]==='string'&&S.cwd[id])};render();}
 function startMOTimer(){
   stopMO();
   if(!M.on||M.done)return;
@@ -1503,7 +1511,7 @@ function vMO(id,c){
   h+='<div class="card"><div class="tiny muted" style="margin-bottom:8px">背景资料</div><div class="quote" style="font-size:13px">'+nl2br(c.bg)+'</div>';
   for(var j=0;j<c.qs.length;j++){h+='<div style="font-size:13.5px;margin-top:8px">'+esc(c.qs[j])+'</div>';}
   h+='</div>';
-  h+='<div class="card"><div class="tiny muted" style="margin-bottom:8px">默写区：按"定性—依据—处理"的次序写，别只写结论（20 分钟）</div><textarea data-mota="1" style="width:100%;min-height:260px;border:1.5px solid #e2eaf0;border-radius:10px;padding:12px;font-family:inherit;font-size:14px;line-height:1.9;resize:vertical">'+esc(M.text||'')+'</textarea></div>';
+  h+='<div class="card"><div class="tiny muted" style="margin-bottom:8px">默写区：按"定性—依据—处理"的次序写，别只写结论（20 分钟）</div>'+(M.restored?'<div class="tiny" style="margin-bottom:7px;color:#0e7490;line-height:1.7">上次没写完的内容已经恢复（中途切页面或刷新都不丢）。不想接着写就全选删掉重来。</div>':'')+'<textarea data-mota="1" style="width:100%;min-height:260px;border:1.5px solid #e2eaf0;border-radius:10px;padding:12px;font-family:inherit;font-size:14px;line-height:1.9;resize:vertical">'+esc(M.text||'')+'</textarea></div>';
   h+='<button class="btn" style="width:100%" data-mofin="1">提交并对照答案</button>';
   h+='<div class="note">时间到会自动交卷并显示参考答案。</div>';
   return h;
@@ -1946,7 +1954,7 @@ function vQuiz(){
     h+='<div class="grid2" style="margin-top:10px"><div class="stat"><div class="n">'+S.stats.best+'</div><div class="t">最高连对</div></div><div class="stat"><div class="n">'+wrongGroupCount()+'</div><div class="t">错题待清</div></div></div></div>';
     var wn=wrongGroupCount(),dn=dueList().length;
     if(dn>0){
-      h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+dn+' 题（按遗忘曲线）</button>';
+      h+='<button class="btn" style="width:100%;margin-bottom:9px;background:#b45309" data-mode="due">今日复习 '+Math.min(10,dn)+' 题（按遗忘曲线）</button>';
     }
     h+='<button class="btn" style="width:100%;margin-bottom:9px" data-mode="mix">开始一组（10题）</button>';
     h+='<button class="btn '+(wn?'line':'ghost')+'" style="width:100%;'+(wn?'':'opacity:.45')+'" '+(wn?'data-mode="wrong"':'disabled')+'>只练错题（'+wn+'）</button>';
@@ -3617,6 +3625,13 @@ window.addEventListener('storage',function(e){
   });
 })();
 
+/* v133：案例默写/动笔批改写到一半切视图（手机底部 tabbar 很容易误触）或刷新，以前整篇丢稿。
+   现在按案例 id 存进 S.cwd，输入停顿 800ms 才落盘一次，不给每次按键都写 400KB 存档。 */
+var _cwdT=null;
+function cwDraftSave(){
+  if(_cwdT){clearTimeout(_cwdT);}
+  _cwdT=setTimeout(function(){_cwdT=null;try{if(MK.on)syncMK();save();}catch(e){}},800);
+}
 /* 案例评分卡勾选 */
 document.addEventListener('input',function(e){
   var ta=e.target;
@@ -3624,6 +3639,13 @@ document.addEventListener('input',function(e){
   if(ta&&ta.getAttribute&&ta.getAttribute('data-exta')){
     var idx=parseInt(ta.getAttribute('data-exta'),10);
     MK.ans[idx]=ta.value;
+  }
+  if(ta&&ta.getAttribute){
+    var _dk='';
+    if(ta.id==='cwText'&&CW.id)_dk=CW.id;
+    else if(ta.getAttribute('data-mota')&&M.id)_dk=M.id;
+    if(_dk){S.cwd=S.cwd||{};S.cwd[_dk]=String(ta.value||'');}
+    if(_dk||(MK.on&&ta.getAttribute('data-exta')))cwDraftSave();
   }
 });
 
@@ -3815,7 +3837,7 @@ function vCaseW(id){
   if(!CW.res){
     h+='<div class="card" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;background:#f7fbfd"><span class="tiny muted">已用时间（提交后与建议时长对照）</span><span style="font-variant-numeric:tabular-nums;font-weight:700;color:#0e7490" id="cwclock">00:00</span></div>';
     h+='<div class="card"><div class="tiny muted" style="margin-bottom:6px">按"定性—依据—处理"分条写。写不出也先写，空着的地方就是你要背的。</div>';
-    h+='<textarea id="cwText" style="width:100%;min-height:180px;font-size:13.5px;line-height:1.75;padding:10px;border:1px solid #cfdde6;border-radius:8px;resize:vertical;font-family:inherit">'+esc(rec?rec.txt:'')+'</textarea>';
+    h+='<textarea id="cwText" style="width:100%;min-height:180px;font-size:13.5px;line-height:1.75;padding:10px;border:1px solid #cfdde6;border-radius:8px;resize:vertical;font-family:inherit">'+esc((S.cwd&&typeof S.cwd[c.id]==='string'&&S.cwd[c.id]!=='')?S.cwd[c.id]:(rec?rec.txt:''))+'</textarea>';
     h+='<button class="btn" style="width:100%;margin-top:10px;padding:11px" data-cwsub="1">提交批改</button></div>';
     if(rec){h+='<div class="tiny muted" style="margin:-6px 0 18px;text-align:center">上次得分 '+rec.got+' / '+rec.tot+'</div>';}
   }else{
@@ -3857,6 +3879,7 @@ document.addEventListener('click',function(e){
     stopCWT();
     S.cw=S.cw||{};
     S.cw[CW.id]={txt:tx,ts:Date.now(),got:CW.res.got,tot:CW.res.tot,secs:usedS};
+    if(S.cwd)delete S.cwd[CW.id];
     S.caseBest=S.caseBest||{};
     if(CW.res.got>(S.caseBest[CW.id]||0)){S.caseBest[CW.id]=CW.res.got;}
     save();render();return;
@@ -4788,7 +4811,7 @@ function mergeState(inc){
   S.wk=S.wk||{};for(var k7 in (inc.wk||{})){var a7=S.wk[k7],b7=inc.wk[k7];if(!a7){S.wk[k7]=b7;}else{a7.ans=Math.max(a7.ans||0,b7.ans||0);a7.right=Math.max(a7.right||0,b7.right||0);a7.wrong=Math.max(a7.wrong||0,b7.wrong||0);a7.cat=a7.cat||{};for(var c7 in (b7.cat||{})){a7.cat[c7]=Math.max(a7.cat[c7]||0,b7.cat[c7]||0);}}}
 }
 function doReplace(inc){
-  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg','why','fav','ztw','raid'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
+  ['done','read','wrong','srs','bad','caseCk','caseBest','stats','wk','game','examBest','examLog','curSub','cw','sp','lg','why','fav','ztw','raid','daily','cwd'].forEach(function(k){S[k]=inc[k]!==undefined?inc[k]:S[k];});
   if(inc.exam)S.exam=inc.exam;if(inc.start)S.start=inc.start;
   ensureS();ensureSrs();sanitizeLite();
 }
